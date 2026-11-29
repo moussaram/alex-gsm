@@ -142,6 +142,6 @@
 
 /* ALEX GSM official image wordmark */
 .brand{gap:10px}
-.brand-wordmark{display:block;width:112px;height:48px;object-fit:contain;background:#05070c;border-radius:6px;padding:2px}
+.brand-wordmark{display:block;width:112px;height:48px;object-fit:contain;background:#fff;border:1px solid #e8edf4;border-radius:8px;padding:2px;filter:invert(1) hue-rotate(180deg)}
 .brand-mark{width:34px;height:34px;flex:0 0 auto}
 @media(max-width:520px){.brand-wordmark{width:88px;height:40px}.brand-mark{width:29px;height:29px}}
