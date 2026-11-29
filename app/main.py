@@ -79,22 +79,22 @@ def current_price(p): return p.sale_price if p.sale_price and p.sale_price > 0 e
 def home(request: Request, s: Session=Depends(db)):
     products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
     cats=s.query(Product.category).filter_by(active=True).distinct().all()
-    return templates.TemplateResponse('index.html', {'request':request,'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','22997710590')})
+    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','22997710590')})
 
 @app.get('/boutique', response_class=HTMLResponse)
 def boutique(request: Request, s: Session=Depends(db)):
     products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
     cats=s.query(Product.category).filter_by(active=True).distinct().all()
-    return templates.TemplateResponse('index.html', {'request':request,'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','22997710590')})
+    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','22997710590')})
 
 @app.get('/produit/{pid}', response_class=HTMLResponse)
 def product_page(pid:int, request:Request, s:Session=Depends(db)):
     product=s.query(Product).filter_by(id=pid,active=True).first()
     if not product: raise HTTPException(404,'Produit introuvable')
-    return templates.TemplateResponse('product.html', {'request':request,'product':product})
+    return templates.TemplateResponse(request=request, name='product.html', context={'product':product})
 
 def render_info(request:Request, title:str, intro:str, content:str):
-    return templates.TemplateResponse('page.html', {'request':request,'title':title,'intro':intro,'content':content,'description':intro})
+    return templates.TemplateResponse(request=request, name='page.html', context={'title':title,'intro':intro,'content':content,'description':intro})
 
 @app.get('/a-propos', response_class=HTMLResponse)
 def about(request:Request):
@@ -123,17 +123,17 @@ def privacy_page(request:Request):
 
 @app.get('/admin', response_class=HTMLResponse)
 def admin(request: Request, s: Session=Depends(db)):
-    if not admin_ok(request): return templates.TemplateResponse('login.html', {'request':request,'error':None})
-    return templates.TemplateResponse('admin.html', {'request':request,'products':s.query(Product).order_by(Product.id.desc()).all(),'orders':s.query(Order).order_by(Order.id.desc()).limit(150).all()})
+    if not admin_ok(request): return templates.TemplateResponse(request=request, name='login.html', context={'error':None})
+    return templates.TemplateResponse(request=request, name='admin.html', context={'products':s.query(Product).order_by(Product.id.desc()).all(),'orders':s.query(Order).order_by(Order.id.desc()).limit(150).all()})
 
 @app.post('/admin/login')
 def login(request: Request, username: str=Form(...), password: str=Form(...)):
     expected_user=os.getenv('ADMIN_USERNAME'); expected_pass=os.getenv('ADMIN_PASSWORD')
     if not expected_user or not expected_pass or expected_pass == 'change-this-before-deploy':
-        return templates.TemplateResponse('login.html', {'request':request,'error':'Configurez ADMIN_USERNAME et ADMIN_PASSWORD avant utilisation.'}, status_code=503)
+        return templates.TemplateResponse(request=request, name='login.html', context={'error':'Configurez ADMIN_USERNAME et ADMIN_PASSWORD avant utilisation.'}, status_code=503)
     if secrets.compare_digest(username,expected_user) and secrets.compare_digest(password,expected_pass):
         r=RedirectResponse('/admin',status_code=303); r.set_cookie('alexgsm_session',signer.dumps({'admin':True}),httponly=True,secure=request.url.scheme=='https',samesite='lax',max_age=28800); return r
-    return templates.TemplateResponse('login.html', {'request':request,'error':'Identifiants incorrects'},status_code=401)
+    return templates.TemplateResponse(request=request, name='login.html', context={'error':'Identifiants incorrects'},status_code=401)
 
 @app.post('/admin/logout')
 def logout():
