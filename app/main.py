@@ -221,8 +221,17 @@ def create_order(payload:dict, s:Session=Depends(db)):
         if not p or not p.active or p.stock<qty: raise HTTPException(400,'Un produit est indisponible ou le stock est insuffisant.')
         unit=current_price(p); total+=unit*qty
         lines.append({'product_id':p.id,'name':p.name,'quantity':qty,'unit_price':unit,'line_total':unit*qty})
-    # Aucun tarif de livraison n'est configuré : ne jamais accepter un montant envoyé par le navigateur.
+    # Les frais viennent exclusivement de la configuration serveur, jamais du navigateur.
     fee=0
+    if delivery=='delivery':
+        try: fee_map=json.loads(os.getenv('DELIVERY_FEES_JSON','{}'))
+        except json.JSONDecodeError: raise HTTPException(503,'Configuration des frais de livraison invalide.')
+        keys=[f"{city}|{district}".lower(),f"*|{district}".lower(),f"{city}|*".lower()]
+        configured_fee=next((fee_map[k] for k in keys if k in fee_map),None)
+        if configured_fee is None: raise HTTPException(400,'Les frais de livraison pour cette zone ne sont pas encore configurés. Contactez la boutique ou choisissez le retrait.')
+        try: fee=int(configured_fee)
+        except (TypeError,ValueError): raise HTTPException(503,'Configuration des frais de livraison invalide.')
+        if fee<0 or fee>50000: raise HTTPException(503,'Configuration des frais de livraison invalide.')
     try:
         for pid,qty in quantities.items():
             result=s.execute(update(Product).where(Product.id==pid,Product.active.is_(True),Product.stock>=qty).values(stock=Product.stock-qty))
