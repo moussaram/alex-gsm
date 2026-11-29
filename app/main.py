@@ -195,6 +195,7 @@ def create_order(payload:dict, s:Session=Depends(db)):
     city=str(payload.get('city','Parakou')).strip()[:80]; district=str(payload.get('district','')).strip()[:120]; street=str(payload.get('street','')).strip()[:180]
     if delivery=='delivery' and (not city or not district or not street): raise HTTPException(400,'Ville, quartier et rue ou repère sont obligatoires.')
     if delivery=='pickup': district='Retrait en boutique'; street=''
+    if payload.get('accept_terms') is not True: raise HTTPException(400,'Veuillez accepter les conditions de vente et la politique de confidentialité.')
     quantities={}
     for item in items:
         try: pid=int(item.get('id',0)); qty=int(item.get('quantity',0))
@@ -210,7 +211,9 @@ def create_order(payload:dict, s:Session=Depends(db)):
     # Aucun tarif de livraison n'est configuré : ne jamais accepter un montant envoyé par le navigateur.
     fee=0
     try:
-        for pid,qty in quantities.items(): s.get(Product,pid).stock-=qty
+        for pid,qty in quantities.items():
+            result=s.execute(update(Product).where(Product.id==pid,Product.active.is_(True),Product.stock>=qty).values(stock=Product.stock-qty))
+            if result.rowcount != 1: raise HTTPException(409,'Le stock vient de changer. Actualisez votre panier et réessayez.')
         code='AG-'+secrets.token_hex(5).upper()
         order=Order(tracking_code=code,customer_name=name,phone=phone,second_phone=re.sub(r'[^0-9+]','',str(payload.get('second_phone','')))[:40],city=city,district=district,street=street,delivery_method=delivery,payment_method=payment,payment_status='En attente' if payment=='mobile' else 'Paiement à la livraison',payment_reference=str(payload.get('payment_reference',''))[:100],items=json.dumps(lines,ensure_ascii=False),total=total+fee,delivery_fee=fee,status='Nouvelle',created_at=datetime.now(timezone.utc).isoformat(),notes=str(payload.get('notes',''))[:500])
         s.add(order); s.commit(); s.refresh(order)
