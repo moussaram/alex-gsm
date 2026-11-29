@@ -9,14 +9,12 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import URLSafeSerializer, BadSignature
-from sqlalchemy import create_engine, String, Integer, Boolean, Text, update
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
+from sqlalchemy import String, Integer, Boolean, Text, update
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, Session
+from app.database import DATABASE_URL, engine, SessionLocal
 
 BASE = Path(__file__).resolve().parent.parent
 load_dotenv(BASE / '.env')
-DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./alexgsm.db')
-engine = create_engine(DATABASE_URL, connect_args={'check_same_thread': False} if DATABASE_URL.startswith('sqlite') else {}, pool_pre_ping=True)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 SECRET_KEY = os.getenv('SECRET_KEY', 'dev-only-change-me')
 BUSINESS_PHONE = os.getenv('BUSINESS_PHONE', '+229 97 71 05 90')
 WHATSAPP_NUMBER = re.sub(r'[^0-9]', '', os.getenv('WHATSAPP_NUMBER') or BUSINESS_PHONE)
