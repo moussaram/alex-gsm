@@ -21,5 +21,7 @@ jobs:
         run: pip install -r requirements.txt
       - name: Compile Python application
         run: python -m compileall -q app
+      - name: Validate Jinja templates
+        run: python -c "from jinja2 import Environment; from pathlib import Path; env=Environment(); [env.parse(p.read_text()) for p in Path('templates').glob('*.html')]"
       - name: Validate JavaScript syntax
         run: node --check static/app.js && node --check static/pages.js
