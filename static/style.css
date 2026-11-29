@@ -138,3 +138,10 @@
  .about-catalog-cta{align-items:stretch;flex-direction:column;padding:20px}
  .catalog-cta-link{justify-content:space-between}
 }
+
+
+/* ALEX GSM official image wordmark */
+.brand{gap:10px}
+.brand-wordmark{display:block;width:112px;height:48px;object-fit:contain;background:#05070c;border-radius:6px;padding:2px}
+.brand-mark{width:34px;height:34px;flex:0 0 auto}
+@media(max-width:520px){.brand-wordmark{width:88px;height:40px}.brand-mark{width:29px;height:29px}}
