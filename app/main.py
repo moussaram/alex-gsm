@@ -1,6 +1,7 @@
-import os, secrets, json, re
+import os, secrets, json, re, hmac, time
 from pathlib import Path
 from datetime import datetime, timezone
+from collections import defaultdict, deque
 from dotenv import load_dotenv
 from fastapi import FastAPI, Depends, HTTPException, Request, Form
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -20,6 +21,7 @@ signer = URLSafeSerializer(SECRET_KEY, salt='alexgsm-admin')
 app = FastAPI(title='ALEX GSM — Boutique en ligne')
 app.mount('/static', StaticFiles(directory=str(BASE/'static')), name='static')
 templates = Jinja2Templates(directory=str(BASE/'templates'))
+login_attempts = defaultdict(deque)
 
 class Base(DeclarativeBase): pass
 class Product(Base):
@@ -64,28 +66,38 @@ def db():
     try: yield s
     finally: s.close()
 
-def admin_ok(request: Request):
+def admin_payload(request: Request):
     token=request.cookies.get('alexgsm_session')
-    if not token: return False
-    try: return signer.loads(token).get('admin') is True
-    except BadSignature: return False
+    if not token: return None
+    try:
+        data=signer.loads(token)
+        return data if data.get('admin') is True and data.get('csrf') else None
+    except BadSignature: return None
+
+def admin_ok(request: Request): return admin_payload(request) is not None
 
 def require_admin(request: Request):
     if not admin_ok(request): raise HTTPException(401, 'Authentification administrateur requise')
 
+def require_csrf(request: Request, token: str):
+    data=admin_payload(request)
+    if not data or not hmac.compare_digest(str(data.get('csrf','')), str(token or '')):
+        raise HTTPException(403, 'Jeton de sécurité invalide. Rechargez la page.')
+
 def current_price(p): return p.sale_price if p.sale_price and p.sale_price > 0 else p.price
+def admin_context(request, **extra):
+    data=admin_payload(request) or {}
+    return {'csrf_token':data.get('csrf',''), **extra}
 
 @app.get('/', response_class=HTMLResponse)
 def home(request: Request, s: Session=Depends(db)):
     products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
     cats=s.query(Product.category).filter_by(active=True).distinct().all()
-    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','22997710590')})
+    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','')})
 
 @app.get('/boutique', response_class=HTMLResponse)
 def boutique(request: Request, s: Session=Depends(db)):
-    products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
-    cats=s.query(Product.category).filter_by(active=True).distinct().all()
-    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','22997710590')})
+    return home(request,s)
 
 @app.get('/produit/{pid}', response_class=HTMLResponse)
 def product_page(pid:int, request:Request, s:Session=Depends(db)):
@@ -99,65 +111,74 @@ def render_info(request:Request, title:str, intro:str, content:str):
 @app.get('/a-propos', response_class=HTMLResponse)
 def about(request:Request):
     return render_info(request,'La technologie, simplement','Découvrez l’univers ALEX GSM et une expérience pensée pour trouver facilement téléphones et accessoires.', '<div class="info-grid"><article class="info-card"><b>Un catalogue clair</b><p>Des familles de produits organisées pour faciliter la recherche.</p></article><article class="info-card"><b>Un accompagnement</b><p>Une possibilité de contacter la boutique pour vérifier une référence.</p></article><article class="info-card"><b>Une commande simple</b><p>Choisissez vos articles, votre mode de réception et votre moyen de paiement.</p></article></div><h2>Une boutique à découvrir</h2><p>Cette vitrine est une démonstration indépendante. La présentation, les coordonnées, les produits et les services seront validés avec le commerçant avant une éventuelle ouverture officielle.</p><a class="btn" href="/boutique">Découvrir les produits →</a>')
-
 @app.get('/livraison', response_class=HTMLResponse)
 def delivery_page(request:Request):
-    return render_info(request,'Livraison ou retrait en boutique','Choisissez le mode de réception qui vous convient lors de votre commande.', '<div class="info-grid"><article class="info-card"><b>Livraison à domicile</b><p>Indiquez votre ville, quartier, rue et un repère. Les zones, frais et délais seront affichés selon les paramètres confirmés par la boutique.</p></article><article class="info-card"><b>Retrait en boutique</b><p>Choisissez le retrait lors de la commande. Les modalités et horaires seront confirmés par le commerçant.</p></article><article class="info-card"><b>Suivi de commande</b><p>Utilisez votre référence de commande et le numéro de téléphone communiqué lors de l’achat.</p></article></div><h2>À savoir</h2><p>Les frais et délais ne sont pas encore configurés dans cette démonstration. Ils ne seront annoncés qu’après validation par ALEX GSM.</p>')
-
+    return render_info(request,'Livraison ou retrait en boutique','Choisissez le mode de réception qui vous convient lors de votre commande.', '<div class="info-grid"><article class="info-card"><b>Livraison à domicile</b><p>Les frais et zones sont à confirmer par la boutique. Aucun frais non configuré ne sera ajouté à la commande.</p></article><article class="info-card"><b>Retrait en boutique</b><p>Choisissez le retrait lors de la commande. Les modalités et horaires seront confirmés par le commerçant.</p></article><article class="info-card"><b>Suivi de commande</b><p>Utilisez votre référence de commande et le numéro de téléphone communiqué lors de l’achat.</p></article></div>')
 @app.get('/faq', response_class=HTMLResponse)
 def faq_page(request:Request):
-    return render_info(request,'Questions fréquentes','Les informations utiles pour parcourir la boutique et préparer une commande.', '<div class="faq-item"><details><summary>Dois-je créer un compte pour commander ?</summary><p>Non. La démonstration prévoit une commande sans création de compte.</p></details></div><div class="faq-item"><details><summary>Quels modes de réception sont proposés ?</summary><p>Livraison à domicile ou retrait en boutique, selon les options confirmées par le commerçant.</p></details></div><div class="faq-item"><details><summary>Comment payer ?</summary><p>Paiement à la livraison ou au retrait, ou Mobile Money. Un paiement Mobile Money ne sera marqué comme payé qu’après vérification.</p></details></div><div class="faq-item"><details><summary>Comment suivre ma commande ?</summary><p>Depuis la page d’accueil, saisissez votre référence et le numéro de téléphone associé.</p></details></div><div class="faq-item"><details><summary>Les produits affichés sont-ils tous disponibles ?</summary><p>Les données de démonstration doivent être remplacées et validées par le commerçant avant la mise en ligne officielle.</p></details></div>')
-
+    return render_info(request,'Questions fréquentes','Les informations utiles pour parcourir la boutique et préparer une commande.', '<div class="faq-item"><details><summary>Dois-je créer un compte pour commander ?</summary><p>Non. La commande se fait sans compte client.</p></details></div><div class="faq-item"><details><summary>Quels modes de réception ?</summary><p>Livraison à domicile ou retrait en boutique, selon les options confirmées par le commerçant.</p></details></div><div class="faq-item"><details><summary>Comment payer ?</summary><p>Paiement à la livraison/retrait ou Mobile Money. Un paiement Mobile Money reste en attente jusqu’à vérification.</p></details></div><div class="faq-item"><details><summary>Comment suivre ma commande ?</summary><p>Saisissez votre référence et le téléphone associé depuis l’accueil.</p></details></div>')
 @app.get('/contact', response_class=HTMLResponse)
 def contact_page(request:Request):
-    wa=os.getenv('WHATSAPP_NUMBER','22997710590')
-    return render_info(request,'Contactez ALEX GSM','Une question sur un produit, une disponibilité ou une commande ? Prenez contact avec la boutique.', f'<div class="info-grid"><article class="info-card"><b>Téléphone</b><p><a href="tel:+{wa}">+{wa}</a></p></article><article class="info-card"><b>WhatsApp</b><p><a href="https://wa.me/{wa}" target="_blank" rel="noopener">Écrire à la boutique</a></p></article><article class="info-card"><b>Localisation</b><p>Parakou, Bénin — adresse exacte à confirmer.</p></article></div><p>Pour une commande existante, préparez votre référence de commande afin de faciliter le traitement de votre demande.</p>')
-
+    wa=re.sub(r'[^0-9]','',os.getenv('WHATSAPP_NUMBER',''))
+    return render_info(request,'Contactez ALEX GSM','Une question sur un produit, une disponibilité ou une commande ?', f'<p>Parakou, Bénin — adresse exacte à confirmer.</p>'+ (f'<p><a href="https://wa.me/{wa}" target="_blank" rel="noopener">Contacter la boutique sur WhatsApp</a></p>' if wa else '<p>Le numéro WhatsApp sera configuré par le propriétaire.</p>'))
 @app.get('/conditions', response_class=HTMLResponse)
 def terms_page(request:Request):
-    return render_info(request,'Conditions de vente','Informations contractuelles à compléter et faire valider par le commerçant avant toute vente en ligne.', '<h2>Version de démonstration</h2><p>Les présentes informations sont un emplacement de travail et ne constituent pas des conditions de vente définitives. Avant ouverture, le commerçant devra renseigner son identité légale, les prix, les moyens de paiement, les modalités de livraison, les retours, les garanties, les réclamations et les règles d’annulation.</p><h2>Commandes et paiement</h2><p>Une commande en ligne constitue une demande qui doit être confirmée par la boutique. Un paiement Mobile Money est considéré comme reçu uniquement après vérification effective.</p><h2>Livraison et retours</h2><p>Les zones, frais, délais, conditions de retour et garanties seront publiés après validation.</p>')
-
+    return render_info(request,'Conditions de vente','Informations contractuelles à compléter et faire valider par le commerçant.', '<p>Cette démonstration ne constitue pas des conditions de vente définitives. Identité légale, prix, paiement, livraison, retours et garanties doivent être validés avant ouverture.</p>')
 @app.get('/confidentialite', response_class=HTMLResponse)
 def privacy_page(request:Request):
-    return render_info(request,'Confidentialité','Comment les informations nécessaires au traitement des commandes devront être protégées.', '<h2>Données collectées</h2><p>Le formulaire de commande peut demander le nom, les numéros de téléphone, la ville, le quartier, l’adresse ou un repère, ainsi que les détails de commande.</p><h2>Utilisation</h2><p>Ces informations servent à traiter la commande, organiser sa réception et répondre au client. Elles ne doivent pas être utilisées à d’autres fins sans base légitime.</p><h2>Protection et conservation</h2><p>L’accès doit être limité aux personnes autorisées, les échanges protégés par HTTPS et les durées de conservation définies avant la mise en production. Le responsable du traitement et les modalités d’exercice des droits doivent être ajoutés par le commerçant.</p>')
+    return render_info(request,'Confidentialité','Protection des informations nécessaires au traitement des commandes.', '<p>Les coordonnées sont utilisées pour traiter la commande. L’accès doit être limité aux personnes autorisées et le site de production doit utiliser HTTPS, une politique de conservation et les mentions légales applicables.</p>')
 
 @app.get('/admin', response_class=HTMLResponse)
 def admin(request: Request, s: Session=Depends(db)):
     if not admin_ok(request): return templates.TemplateResponse(request=request, name='login.html', context={'error':None})
-    return templates.TemplateResponse(request=request, name='admin.html', context={'products':s.query(Product).order_by(Product.id.desc()).all(),'orders':s.query(Order).order_by(Order.id.desc()).limit(150).all()})
+    return templates.TemplateResponse(request=request, name='admin.html', context=admin_context(request,products=s.query(Product).order_by(Product.id.desc()).all(),orders=s.query(Order).order_by(Order.id.desc()).limit(150).all()))
 
 @app.post('/admin/login')
 def login(request: Request, username: str=Form(...), password: str=Form(...)):
+    ip=request.client.host if request.client else 'unknown'; now=time.time(); attempts=login_attempts[ip]
+    while attempts and now-attempts[0]>900: attempts.popleft()
+    if len(attempts)>=8: raise HTTPException(429,'Trop de tentatives. Réessayez dans 15 minutes.')
     expected_user=os.getenv('ADMIN_USERNAME'); expected_pass=os.getenv('ADMIN_PASSWORD')
-    if not expected_user or not expected_pass or expected_pass == 'change-this-before-deploy':
-        return templates.TemplateResponse(request=request, name='login.html', context={'error':'Configurez ADMIN_USERNAME et ADMIN_PASSWORD avant utilisation.'}, status_code=503)
+    if not expected_user or not expected_pass or SECRET_KEY=='dev-only-change-me' or expected_pass=='change-this-before-deploy':
+        return templates.TemplateResponse(request=request,name='login.html',context={'error':'Configurez les secrets de production avant utilisation.'},status_code=503)
     if secrets.compare_digest(username,expected_user) and secrets.compare_digest(password,expected_pass):
-        r=RedirectResponse('/admin',status_code=303); r.set_cookie('alexgsm_session',signer.dumps({'admin':True}),httponly=True,secure=request.url.scheme=='https',samesite='lax',max_age=28800); return r
-    return templates.TemplateResponse(request=request, name='login.html', context={'error':'Identifiants incorrects'},status_code=401)
+        attempts.clear(); token=signer.dumps({'admin':True,'csrf':secrets.token_urlsafe(32)})
+        r=RedirectResponse('/admin',status_code=303); r.set_cookie('alexgsm_session',token,httponly=True,secure=request.url.scheme=='https',samesite='strict',max_age=28800); return r
+    attempts.append(now)
+    return templates.TemplateResponse(request=request,name='login.html',context={'error':'Identifiants incorrects'},status_code=401)
 
 @app.post('/admin/logout')
-def logout():
+def logout(request:Request, csrf_token:str=Form(...)):
+    require_admin(request); require_csrf(request,csrf_token)
     r=RedirectResponse('/admin',status_code=303); r.delete_cookie('alexgsm_session'); return r
 
 @app.post('/admin/products')
-def add_product(request: Request, name: str=Form(...), category: str=Form(...), subcategory: str=Form(''), brand: str=Form(''), description: str=Form(''), price: int=Form(...), sale_price: int=Form(0), stock: int=Form(0), image_url: str=Form(''), featured: str=Form(''), s: Session=Depends(db)):
-    require_admin(request)
-    if price <= 0 or stock < 0 or sale_price < 0 or (sale_price and sale_price >= price): raise HTTPException(400,'Vérifiez le prix, le prix promotionnel et le stock.')
-    s.add(Product(name=name.strip(),category=category.strip(),subcategory=subcategory.strip(),brand=brand.strip(),description=description.strip(),price=price,sale_price=sale_price,stock=stock,image_url=image_url.strip(),featured=featured=='yes')); s.commit()
+def add_product(request:Request, csrf_token:str=Form(...), name:str=Form(...), category:str=Form(...), subcategory:str=Form(''), brand:str=Form(''), description:str=Form(''), price:int=Form(...), sale_price:int=Form(0), stock:int=Form(0), image_url:str=Form(''), featured:str=Form(''), s:Session=Depends(db)):
+    require_admin(request); require_csrf(request,csrf_token)
+    name=name.strip(); category=category.strip()
+    if not name or not category or len(name)>140 or len(category)>80 or price<=0 or stock<0 or sale_price<0 or (sale_price and sale_price>=price): raise HTTPException(400,'Vérifiez les informations, prix et stock.')
+    if image_url and not (image_url.startswith('https://') or image_url.startswith('/static/')): raise HTTPException(400,'Image : utilisez une URL HTTPS ou un chemin /static/.')
+    s.add(Product(name=name,category=category,subcategory=subcategory.strip()[:100],brand=brand.strip()[:80],description=description.strip(),price=price,sale_price=sale_price,stock=stock,image_url=image_url.strip(),featured=featured=='yes')); s.commit()
     return RedirectResponse('/admin',status_code=303)
 
 @app.post('/admin/products/{pid}/delete')
-def delete_product(pid:int, request:Request, s:Session=Depends(db)):
-    require_admin(request); p=s.get(Product,pid)
+def delete_product(pid:int, request:Request, csrf_token:str=Form(...), s:Session=Depends(db)):
+    require_admin(request); require_csrf(request,csrf_token); p=s.get(Product,pid)
     if p: p.active=False; s.commit()
     return RedirectResponse('/admin',status_code=303)
 
 @app.post('/admin/orders/{oid}/status')
-def order_status(oid:int, request:Request, status:str=Form(...), payment_status:str=Form('À vérifier'), s:Session=Depends(db)):
-    require_admin(request); o=s.get(Order,oid)
+def order_status(oid:int, request:Request, csrf_token:str=Form(...), status:str=Form(...), payment_status:str=Form(...), s:Session=Depends(db)):
+    require_admin(request); require_csrf(request,csrf_token); o=s.get(Order,oid)
     allowed=['Nouvelle','Confirmée','En préparation','En livraison','Prête au retrait','Livrée','Retirée','Annulée']
-    if o and status in allowed and payment_status in ['À vérifier','En attente','Payé','Échoué','Remboursé','Paiement à la livraison']:
-        o.status=status; o.payment_status=payment_status; s.commit()
+    payments=['À vérifier','En attente','Payé','Échoué','Remboursé','Paiement à la livraison']
+    if not o: raise HTTPException(404,'Commande introuvable.')
+    if status not in allowed or payment_status not in payments: raise HTTPException(400,'Statut invalide.')
+    if status=='Annulée' and o.status!='Annulée':
+        for line in json.loads(o.items):
+            p=s.get(Product,line['product_id'])
+            if p: p.stock += int(line['quantity'])
+    o.status=status; o.payment_status=payment_status; s.commit()
     return RedirectResponse('/admin',status_code=303)
 
 @app.get('/api/products')
@@ -166,35 +187,47 @@ def api_products(s:Session=Depends(db)):
 
 @app.post('/api/orders')
 def create_order(payload:dict, s:Session=Depends(db)):
-    name=str(payload.get('name','')).strip(); phone=re.sub(r'[^0-9+]', '', str(payload.get('phone',''))); items=payload.get('items',[])
-    if len(name)<2 or len(phone)<8 or not isinstance(items,list) or not items: raise HTTPException(400,'Nom, téléphone et panier sont obligatoires.')
+    name=str(payload.get('name','')).strip()[:120]; phone=re.sub(r'[^0-9+]', '', str(payload.get('phone','')))[:40]
+    items=payload.get('items',[])
+    if len(name)<2 or len(phone)<8 or not isinstance(items,list) or not items or len(items)>50: raise HTTPException(400,'Nom, téléphone et panier sont obligatoires.')
     delivery=payload.get('delivery_method'); payment=payload.get('payment_method')
     if delivery not in ['delivery','pickup'] or payment not in ['cash','mobile']: raise HTTPException(400,'Mode de livraison ou paiement invalide.')
     city=str(payload.get('city','Parakou')).strip()[:80]; district=str(payload.get('district','')).strip()[:120]; street=str(payload.get('street','')).strip()[:180]
-    if delivery=='delivery' and (not city or not district or not street): raise HTTPException(400,'Ville, quartier et rue ou repère sont obligatoires pour la livraison.')
+    if delivery=='delivery' and (not city or not district or not street): raise HTTPException(400,'Ville, quartier et rue ou repère sont obligatoires.')
     if delivery=='pickup': district='Retrait en boutique'; street=''
-    lines=[]; total=0; requested=[]
+    quantities={}
     for item in items:
         try: pid=int(item.get('id',0)); qty=int(item.get('quantity',0))
-        except (TypeError,ValueError): raise HTTPException(400,'Article invalide.')
+        except (TypeError,ValueError,AttributeError): raise HTTPException(400,'Article invalide.')
+        if qty<1 or qty>20: raise HTTPException(400,'Quantité invalide.')
+        quantities[pid]=quantities.get(pid,0)+qty
+    lines=[]; total=0
+    for pid,qty in quantities.items():
         p=s.get(Product,pid)
-        if not p or not p.active or qty<1 or qty>20 or p.stock<qty: raise HTTPException(400,'Un produit est indisponible ou le stock est insuffisant.')
-        unit=current_price(p); total += unit*qty; lines.append({'product_id':p.id,'name':p.name,'quantity':qty,'unit_price':unit,'line_total':unit*qty}); requested.append((p,qty))
-    fee=0 if delivery=='pickup' else max(0,min(5000,int(payload.get('delivery_fee',0) or 0)))
-    total+=fee
-    # Atomic reservation: reduce stock only after all requested lines passed validation.
-    for p,qty in requested: p.stock-=qty
-    code='AG-'+secrets.token_hex(4).upper()
-    order=Order(tracking_code=code,customer_name=name,phone=phone,second_phone=str(payload.get('second_phone',''))[:40],city=city,district=district,street=street,delivery_method=delivery,payment_method=payment,payment_status='À vérifier' if payment=='mobile' else 'Paiement à la livraison',payment_reference=str(payload.get('payment_reference',''))[:100],items=json.dumps(lines,ensure_ascii=False),total=total,delivery_fee=fee,status='Nouvelle',created_at=datetime.now(timezone.utc).isoformat(),notes=str(payload.get('notes',''))[:500])
-    s.add(order); s.commit(); s.refresh(order)
-    return {'order_id':order.id,'tracking_code':code,'total':total,'status':order.status,'payment_status':order.payment_status,'message':'Commande enregistrée. La boutique doit confirmer la disponibilité, la livraison et le paiement.'}
+        if not p or not p.active or p.stock<qty: raise HTTPException(400,'Un produit est indisponible ou le stock est insuffisant.')
+        unit=current_price(p); total+=unit*qty
+        lines.append({'product_id':p.id,'name':p.name,'quantity':qty,'unit_price':unit,'line_total':unit*qty})
+    # Aucun tarif de livraison n'est configuré : ne jamais accepter un montant envoyé par le navigateur.
+    fee=0
+    try:
+        for pid,qty in quantities.items(): s.get(Product,pid).stock-=qty
+        code='AG-'+secrets.token_hex(5).upper()
+        order=Order(tracking_code=code,customer_name=name,phone=phone,second_phone=re.sub(r'[^0-9+]','',str(payload.get('second_phone','')))[:40],city=city,district=district,street=street,delivery_method=delivery,payment_method=payment,payment_status='En attente' if payment=='mobile' else 'Paiement à la livraison',payment_reference=str(payload.get('payment_reference',''))[:100],items=json.dumps(lines,ensure_ascii=False),total=total+fee,delivery_fee=fee,status='Nouvelle',created_at=datetime.now(timezone.utc).isoformat(),notes=str(payload.get('notes',''))[:500])
+        s.add(order); s.commit(); s.refresh(order)
+    except Exception:
+        s.rollback(); raise
+    return {'order_id':order.id,'tracking_code':code,'total':order.total,'status':order.status,'payment_status':order.payment_status,'message':'Commande enregistrée. La boutique doit confirmer la disponibilité, la livraison et le paiement.'}
 
 @app.get('/api/orders/track')
 def track_order(code:str, phone:str, s:Session=Depends(db)):
     order=s.query(Order).filter_by(tracking_code=code.strip().upper()).first()
-    normalized=re.sub(r'[^0-9]', '', phone)
-    if not order or re.sub(r'[^0-9]','',order.phone)!=normalized: raise HTTPException(404,'Commande introuvable. Vérifiez le numéro de commande et le téléphone.')
+    normalized=re.sub(r'[^0-9]','',phone)
+    if not order or not hmac.compare_digest(re.sub(r'[^0-9]','',order.phone),normalized): raise HTTPException(404,'Commande introuvable. Vérifiez la référence et le téléphone.')
     return {'tracking_code':order.tracking_code,'status':order.status,'payment_status':order.payment_status,'created_at':order.created_at,'total':order.total,'delivery_method':order.delivery_method}
 
 @app.get('/health')
-def health(): return {'status':'ok','service':'alex-gsm','database':'connected'}
+def health():
+    try:
+        with engine.connect() as conn: conn.exec_driver_sql('SELECT 1')
+        return {'status':'ok','service':'alex-gsm','database':'connected'}
+    except Exception: raise HTTPException(503,'Database unavailable')
