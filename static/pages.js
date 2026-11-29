@@ -37,3 +37,32 @@
   window.addEventListener('resize',update);
   update();start();
 })();
+
+(()=>{
+  const REQUIRED_CLICKS=7, WINDOW_MS=15000;
+  let clicks=0, resetTimer=null;
+  let notice=null;
+  const getNotice=()=>{
+    if(notice)return notice;
+    notice=document.createElement('div');
+    notice.setAttribute('role','status');
+    notice.setAttribute('aria-live','polite');
+    Object.assign(notice.style,{position:'fixed',left:'50%',bottom:'22px',transform:'translateX(-50%)',zIndex:'9999',padding:'12px 18px',borderRadius:'12px',background:'#10233f',color:'#fff',font:'600 14px system-ui',boxShadow:'0 8px 28px rgba(0,0,0,.2)',maxWidth:'calc(100% - 32px)',textAlign:'center'});
+    document.body.appendChild(notice);
+    return notice;
+  };
+  document.addEventListener('click',event=>{
+    const link=event.target.closest('a[href="/admin"]');
+    if(!link)return;
+    event.preventDefault();
+    clicks++;
+    clearTimeout(resetTimer);
+    if(clicks>=REQUIRED_CLICKS){
+      getNotice().textContent='Accès administrateur autorisé. Ouverture…';
+      window.location.assign('/admin');
+      return;
+    }
+    getNotice().textContent='Accès privé : '+clicks+'/'+REQUIRED_CLICKS+' clics. Continuez.';
+    resetTimer=setTimeout(()=>{clicks=0;if(notice)notice.textContent='Séquence réinitialisée. Recommencez les 7 clics.';},WINDOW_MS);
+  });
+})();
