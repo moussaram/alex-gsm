@@ -111,8 +111,9 @@ def admin_context(request, **extra):
 @app.get('/', response_class=HTMLResponse)
 def home(request: Request, s: Session=Depends(db)):
     products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
+    latest_products=s.query(Product).filter_by(active=True).order_by(Product.id.desc()).limit(10).all()
     cats=s.query(Product.category).filter_by(active=True).distinct().all()
-    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','')})
+    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'latest_products':latest_products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','')})
 
 @app.get('/boutique', response_class=HTMLResponse)
 def boutique(request: Request, s: Session=Depends(db)):
