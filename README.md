@@ -41,3 +41,16 @@ Sur Render, créez d'abord une ressource PostgreSQL dans le même workspace et l
 La cible fonctionnelle est documentée mais ne doit pas être confondue avec un déploiement terminé. La branche de travail corrige le checkout, le suivi, la gestion des produits/commandes, les protections CSRF des actions administrateur, la validation des stocks, des pages séparées (accueil, catalogue, fiches produit et informations), une identité graphique ALEX GSM et l'ajout de produits avec téléversement d'images depuis l'administration (JPG, PNG, WEBP, GIF, 5 Mo maximum). La vérification CI couvre la compilation Python, les templates Jinja et la syntaxe JavaScript. Il reste à tester les migrations SQL et les parcours fonctionnels, à configurer un stockage persistant pour les images sur l'hébergeur, à mettre en place la gestion dynamique des catégories, les notifications et l'intégration Mobile Money officielle. Utiliser PostgreSQL, HTTPS, sauvegardes et secrets gérés par l'hébergeur.
 
 Ne pas publier sous l'identité officielle d'ALEX GSM ni relier un domaine officiel sans l'accord du propriétaire.
+
+
+## Avis Google Maps
+
+La page « À propos » affiche la note globale, le nombre total d'avis et les avis positifs (4 ou 5 étoiles) renvoyés par Google Places API (New). Le serveur conserve le résultat en mémoire pendant 30 minutes ; le navigateur actualise le widget toutes les 30 minutes et au retour sur l'onglet. La clé API reste côté serveur.
+
+Configurer dans Render > Environment :
+- `GOOGLE_PLACES_API_KEY` : clé Google Maps Platform avec Places API (New) activée et facturation configurée.
+- `GOOGLE_PLACE_ID` : identifiant exact de la fiche Google Maps ALEX GSM.
+
+L'API Place Details renvoie au maximum cinq avis, triés par pertinence par Google : le site ne peut donc pas garantir l'affichage de chaque avis publié ni une liste exhaustive de tous les nouveaux avis. Les avis affichés sont filtrés à 4 étoiles ou plus. La demande du champ `reviews` relève du niveau tarifaire Place Details Enterprise + Atmosphere ; consulter la tarification Google avant activation. La note et le nombre total d'avis sont également fournis par Google. L'absence de clé ou de Place ID est signalée dans le widget, sans inventer de note ni d'avis.
+
+Documentation officielle : [Place Details (New)](https://developers.google.com/maps/documentation/places/web-service/place-details).
