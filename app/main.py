@@ -1,4 +1,6 @@
 import os, secrets, json, re, hmac, time
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
 from pathlib import Path
 from datetime import datetime, timezone
 from collections import defaultdict, deque
@@ -300,6 +302,59 @@ def track_order(code:str, phone:str, s:Session=Depends(db)):
     normalized=re.sub(r'[^0-9]','',phone)
     if not order or not hmac.compare_digest(re.sub(r'[^0-9]','',order.phone),normalized): raise HTTPException(404,'Commande introuvable. Vérifiez la référence et le téléphone.')
     return {'tracking_code':order.tracking_code,'status':order.status,'payment_status':order.payment_status,'created_at':order.created_at,'total':order.total,'delivery_method':order.delivery_method}
+
+_google_reviews_cache = {"expires": 0, "data": None}
+
+@app.get('/api/google-reviews')
+def google_reviews():
+    """Return positive public reviews from Google Places API, cached for 30 minutes."""
+    api_key = os.getenv('GOOGLE_PLACES_API_KEY', '').strip()
+    place_id = os.getenv('GOOGLE_PLACE_ID', '').strip()
+    if not api_key or not place_id:
+        return {"configured": False, "rating": None, "total_reviews": 0, "reviews": [], "message": "Les avis Google seront affichés après la configuration de la fiche Google."}
+    now = time.time()
+    cached = _google_reviews_cache.get("data")
+    if cached and now < _google_reviews_cache["expires"]:
+        return cached
+    url = f"https://places.googleapis.com/v1/places/{place_id}?languageCode=fr"
+    req = Request(url, headers={
+        "X-Goog-Api-Key": api_key,
+        "X-Goog-FieldMask": "id,displayName,rating,userRatingCount,reviews,googleMapsUri",
+        "Accept": "application/json"
+    })
+    try:
+        with urlopen(req, timeout=8) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        if cached:
+            return cached
+        return {"configured": True, "available": False, "rating": None, "total_reviews": 0, "reviews": [], "message": "Les avis Google sont momentanément indisponibles."}
+    positive = []
+    for review in payload.get("reviews", []):
+        rating = int(review.get("rating") or 0)
+        if rating < 4:
+            continue
+        author = review.get("authorAttribution") or {}
+        text_data = review.get("text") or {}
+        positive.append({
+            "rating": rating,
+            "text": (text_data.get("text") or "").strip(),
+            "author": author.get("displayName") or "Client Google",
+            "author_url": author.get("uri") or "",
+            "published": review.get("relativePublishTimeDescription") or "",
+            "google_url": payload.get("googleMapsUri") or ""
+        })
+    data = {
+        "configured": True,
+        "available": True,
+        "rating": payload.get("rating"),
+        "total_reviews": payload.get("userRatingCount", 0),
+        "reviews": positive,
+        "google_url": payload.get("googleMapsUri") or BUSINESS_MAPS_URL,
+        "updated_at": datetime.now(timezone.utc).isoformat()
+    }
+    _google_reviews_cache.update({"expires": now + 1800, "data": data})
+    return data
 
 @app.get('/health')
 def health():
