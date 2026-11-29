@@ -2,8 +2,9 @@ import os, secrets, json, re, hmac, time
 from pathlib import Path
 from datetime import datetime, timezone
 from collections import defaultdict, deque
+from uuid import uuid4
 from dotenv import load_dotenv
-from fastapi import FastAPI, Depends, HTTPException, Request, Form
+from fastapi import FastAPI, Depends, HTTPException, Request, Form, UploadFile, File
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -84,6 +85,24 @@ def require_csrf(request: Request, token: str):
     if not data or not hmac.compare_digest(str(data.get('csrf','')), str(token or '')):
         raise HTTPException(403, 'Jeton de sécurité invalide. Rechargez la page.')
 
+def save_product_image(image_file: UploadFile | None) -> str | None:
+    if not image_file or not image_file.filename:
+        return None
+    allowed = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif'}
+    extension = allowed.get(image_file.content_type or '')
+    if not extension:
+        raise HTTPException(400, 'Format image non accepté. Utilisez JPG, PNG, WEBP ou GIF.')
+    content = image_file.file.read(5 * 1024 * 1024 + 1)
+    if len(content) > 5 * 1024 * 1024:
+        raise HTTPException(400, 'Image trop volumineuse : maximum 5 Mo.')
+    if not content:
+        raise HTTPException(400, 'Le fichier image est vide.')
+    upload_dir = BASE / 'static' / 'uploads'
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    filename = f'{uuid4().hex}{extension}'
+    (upload_dir / filename).write_bytes(content)
+    return f'/static/uploads/{filename}'
+
 def current_price(p): return p.sale_price if p.sale_price and p.sale_price > 0 else p.price
 def admin_context(request, **extra):
     data=admin_payload(request) or {}
@@ -97,7 +116,9 @@ def home(request: Request, s: Session=Depends(db)):
 
 @app.get('/boutique', response_class=HTMLResponse)
 def boutique(request: Request, s: Session=Depends(db)):
-    return home(request,s)
+    products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
+    cats=s.query(Product.category).filter_by(active=True).distinct().all()
+    return templates.TemplateResponse(request=request, name='boutique.html', context={'products':products,'categories':[c[0] for c in cats]})
 
 @app.get('/produit/{pid}', response_class=HTMLResponse)
 def product_page(pid:int, request:Request, s:Session=Depends(db)):
@@ -153,23 +174,25 @@ def logout(request:Request, csrf_token:str=Form(...)):
     r=RedirectResponse('/admin',status_code=303); r.delete_cookie('alexgsm_session'); return r
 
 @app.post('/admin/products')
-def add_product(request:Request, csrf_token:str=Form(...), name:str=Form(...), category:str=Form(...), subcategory:str=Form(''), brand:str=Form(''), description:str=Form(''), price:int=Form(...), sale_price:int=Form(0), stock:int=Form(0), image_url:str=Form(''), featured:str=Form(''), s:Session=Depends(db)):
+def add_product(request:Request, csrf_token:str=Form(...), name:str=Form(...), category:str=Form(...), subcategory:str=Form(''), brand:str=Form(''), description:str=Form(''), price:int=Form(...), sale_price:int=Form(0), stock:int=Form(0), image_url:str=Form(''), image_file:UploadFile|None=File(None), featured:str=Form(''), s:Session=Depends(db)):
     require_admin(request); require_csrf(request,csrf_token)
     name=name.strip(); category=category.strip()
     if not name or not category or len(name)>140 or len(category)>80 or price<=0 or stock<0 or sale_price<0 or (sale_price and sale_price>=price): raise HTTPException(400,'Vérifiez les informations, prix et stock.')
     if image_url and not (image_url.startswith('https://') or image_url.startswith('/static/')): raise HTTPException(400,'Image : utilisez une URL HTTPS ou un chemin /static/.')
-    s.add(Product(name=name,category=category,subcategory=subcategory.strip()[:100],brand=brand.strip()[:80],description=description.strip(),price=price,sale_price=sale_price,stock=stock,image_url=image_url.strip(),featured=featured=='yes')); s.commit()
+    uploaded_image=save_product_image(image_file)
+    s.add(Product(name=name,category=category,subcategory=subcategory.strip()[:100],brand=brand.strip()[:80],description=description.strip(),price=price,sale_price=sale_price,stock=stock,image_url=uploaded_image or image_url.strip(),featured=featured=='yes')); s.commit()
     return RedirectResponse('/admin',status_code=303)
 
 @app.post('/admin/products/{pid}/edit')
-def edit_product(pid:int, request:Request, csrf_token:str=Form(...), name:str=Form(...), category:str=Form(...), subcategory:str=Form(''), brand:str=Form(''), description:str=Form(''), price:int=Form(...), sale_price:int=Form(0), stock:int=Form(0), image_url:str=Form(''), featured:str=Form(''), active:str=Form('yes'), s:Session=Depends(db)):
+def edit_product(pid:int, request:Request, csrf_token:str=Form(...), name:str=Form(...), category:str=Form(...), subcategory:str=Form(''), brand:str=Form(''), description:str=Form(''), price:int=Form(...), sale_price:int=Form(0), stock:int=Form(0), image_url:str=Form(''), image_file:UploadFile|None=File(None), featured:str=Form(''), active:str=Form('yes'), s:Session=Depends(db)):
     require_admin(request); require_csrf(request,csrf_token)
     p=s.get(Product,pid)
     if not p: raise HTTPException(404,'Produit introuvable.')
     name=name.strip(); category=category.strip()
     if not name or not category or len(name)>140 or len(category)>80 or price<=0 or stock<0 or sale_price<0 or (sale_price and sale_price>=price): raise HTTPException(400,'Vérifiez les informations, prix et stock.')
     if image_url and not (image_url.startswith('https://') or image_url.startswith('/static/')): raise HTTPException(400,'Image : utilisez une URL HTTPS ou un chemin /static/.')
-    p.name=name; p.category=category; p.subcategory=subcategory.strip()[:100]; p.brand=brand.strip()[:80]; p.description=description.strip(); p.price=price; p.sale_price=sale_price; p.stock=stock; p.image_url=image_url.strip(); p.featured=featured=='yes'; p.active=active=='yes'
+    uploaded_image=save_product_image(image_file)
+    p.name=name; p.category=category; p.subcategory=subcategory.strip()[:100]; p.brand=brand.strip()[:80]; p.description=description.strip(); p.price=price; p.sale_price=sale_price; p.stock=stock; p.image_url=uploaded_image or image_url.strip() or p.image_url; p.featured=featured=='yes'; p.active=active=='yes'
     s.commit()
     return RedirectResponse('/admin',status_code=303)
 
