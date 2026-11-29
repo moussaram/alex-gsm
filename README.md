@@ -1,13 +1,14 @@
-# ALEX GSM — démonstration e-commerce
+# ALEX GSM — prototype e-commerce
 
-Prototype commercial indépendant destiné à être présenté au propriétaire d'ALEX GSM (Parakou, Bénin). Ce projet n'est pas le site officiel de la boutique et ne doit pas être publié comme tel sans autorisation écrite.
+Prototype indépendant de boutique en ligne pour ALEX GSM à Parakou (Bénin). Ce dépôt sert à préparer une démonstration commerciale ; ce n'est pas le site officiel de la boutique. Les produits, prix, stocks, photos, coordonnées, horaires et conditions doivent être validés par le commerçant avant toute publication officielle.
 
-## Fonctionnalités
-- Boutique responsive : recherche, catégories, fiches produit, panier local.
-- Commande envoyée vers WhatsApp (aucun paiement en ligne n'est simulé).
-- API FastAPI : catalogue, création de commandes, connexion administrateur, gestion des produits et commandes.
-- SQLite par défaut pour démarrer ; `DATABASE_URL` configurable pour PostgreSQL.
-- Photos de démonstration distantes ; remplacer par des photos et prix validés par le commerçant.
+## Cahier des charges
+Le cahier des charges fonctionnel v2 est disponible dans [docs/CAHIER_DES_CHARGES.md](docs/CAHIER_DES_CHARGES.md). Il intègre les choix validés :
+- Livraison à domicile **ou** retrait à la boutique.
+- Paiement à la livraison/au retrait **ou** Mobile Money, avec vérification effective avant le statut « Payé ».
+- Suivi de commande par le client et gestion complète par le commerçant.
+
+Il définit également le catalogue par catégories/sous-catégories, l'administration des produits, les informations client, le cycle de commande, la sécurité, l'architecture cible et les critères d'acceptation.
 
 ## Démarrage local
 ```bash
@@ -15,22 +16,18 @@ python -m venv .venv
 source .venv/bin/activate  # Windows : .venv\\Scripts\\activate
 pip install -r requirements.txt
 cp .env.example .env
-# Remplacer les valeurs d'exemple par un identifiant, un mot de passe unique (12 caractères minimum) et une clé secrète aléatoire d'au moins 32 caractères.
+# Configurer des valeurs réelles et sécurisées dans .env avant le démarrage
 uvicorn app.main:app --reload
 ```
-Ouvrir http://127.0.0.1:8000. Administration : http://127.0.0.1:8000/admin.
 
-## Déploiement
-- Déployer l'application FastAPI sur Render ou Railway.
-- Configurer `DATABASE_URL`, `SECRET_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `WHATSAPP_NUMBER`.
-- Utiliser PostgreSQL et un stockage objet persistant pour les photos en production.
-- Configurer HTTPS, sauvegardes, politique de confidentialité et conditions de vente avant ouverture publique.
-- Acheter et relier le domaine seulement après accord du propriétaire et validation de son identité commerciale.
+- Boutique : http://127.0.0.1:8000
+- Administration : http://127.0.0.1:8000/admin
+- Santé : http://127.0.0.1:8000/health
 
-## Données de démonstration
-Les produits, prix, descriptions et stocks sont fictifs. Le numéro de contact fourni doit être confirmé par le propriétaire. Les commandes de démonstration ne constituent pas des ventes réelles.
+## Variables d'environnement
+Configurer `SECRET_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `WHATSAPP_NUMBER` et `DATABASE_URL`. Ne jamais committer `.env`.
 
-## Sécurité — obligatoire avant déploiement
-- L'application refuse de démarrer sans `SECRET_KEY` (32 caractères minimum), `ADMIN_USERNAME` et `ADMIN_PASSWORD` (12 caractères minimum).
-- Ne jamais committer le fichier `.env` ni partager les secrets.
-- Ce dépôt reste une démonstration : ajouter une protection CSRF, une limitation des tentatives de connexion, une validation renforcée des commandes et des tests avant une mise en production.
+## Avant la production
+La cible fonctionnelle est documentée mais ne doit pas être confondue avec un déploiement terminé. Il reste à mettre en œuvre et tester les fonctions du cahier des charges, ajouter les migrations SQL, CSRF et limitation des connexions, téléversement d'images, frais/zones de livraison, notifications et intégration Mobile Money officielle. Utiliser PostgreSQL, HTTPS, sauvegardes et secrets gérés par l'hébergeur.
+
+Ne pas publier sous l'identité officielle d'ALEX GSM ni relier un domaine officiel sans l'accord du propriétaire.
