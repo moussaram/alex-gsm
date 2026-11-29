@@ -8,7 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from itsdangerous import URLSafeSerializer, BadSignature
-from sqlalchemy import create_engine, String, Integer, Boolean, Text
+from sqlalchemy import create_engine, String, Integer, Boolean, Text, update
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker, Session
 
 BASE = Path(__file__).resolve().parent.parent
