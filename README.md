@@ -20,14 +20,16 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
-- Boutique : http://127.0.0.1:8000
+- Accueil : http://127.0.0.1:8000
+- Catalogue indépendant : http://127.0.0.1:8000/boutique
+- Fiche produit : http://127.0.0.1:8000/produit/ID
 - Administration : http://127.0.0.1:8000/admin
 - Santé : http://127.0.0.1:8000/health
 
 ## Variables d'environnement
-Configurer `SECRET_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `WHATSAPP_NUMBER` et `DATABASE_URL`. Ne jamais committer `.env`.
+Configurer `SECRET_KEY`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `WHATSAPP_NUMBER`, `DATABASE_URL` et `DELIVERY_FEES_JSON`. Pour les frais, utiliser un objet JSON dont les clés sont `ville|quartier` en minuscules (ex. `parakou|zongo`) ; `parakou|*` ou `*|zongo` peuvent servir de règle de repli. Aucun tarif n'est supposé : une zone non configurée ne peut pas être commandée en livraison. Ne jamais committer `.env`.
 
 ## Avant la production
-La cible fonctionnelle est documentée mais ne doit pas être confondue avec un déploiement terminé. Il reste à mettre en œuvre et tester les fonctions du cahier des charges, ajouter les migrations SQL, CSRF et limitation des connexions, téléversement d'images, frais/zones de livraison, notifications et intégration Mobile Money officielle. Utiliser PostgreSQL, HTTPS, sauvegardes et secrets gérés par l'hébergeur.
+La cible fonctionnelle est documentée mais ne doit pas être confondue avec un déploiement terminé. La branche de travail corrige le checkout, le suivi, la gestion des produits/commandes, les protections CSRF des actions administrateur, la validation des stocks, des pages séparées (accueil, catalogue, fiches produit et informations), une identité graphique ALEX GSM et l'ajout de produits avec téléversement d'images depuis l'administration (JPG, PNG, WEBP, GIF, 5 Mo maximum). La vérification CI couvre la compilation Python, les templates Jinja et la syntaxe JavaScript. Il reste à tester les migrations SQL et les parcours fonctionnels, à configurer un stockage persistant pour les images sur l'hébergeur, à mettre en place la gestion dynamique des catégories, les notifications et l'intégration Mobile Money officielle. Utiliser PostgreSQL, HTTPS, sauvegardes et secrets gérés par l'hébergeur.
 
 Ne pas publier sous l'identité officielle d'ALEX GSM ni relier un domaine officiel sans l'accord du propriétaire.
