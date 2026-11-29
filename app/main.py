@@ -18,6 +18,10 @@ DATABASE_URL = os.getenv('DATABASE_URL', 'sqlite:///./alexgsm.db')
 engine = create_engine(DATABASE_URL, connect_args={'check_same_thread': False} if DATABASE_URL.startswith('sqlite') else {}, pool_pre_ping=True)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 SECRET_KEY = os.getenv('SECRET_KEY', 'dev-only-change-me')
+BUSINESS_PHONE = os.getenv('BUSINESS_PHONE', '+229 97 71 05 90')
+WHATSAPP_NUMBER = re.sub(r'[^0-9]', '', os.getenv('WHATSAPP_NUMBER') or BUSINESS_PHONE)
+BUSINESS_ADDRESS = os.getenv('BUSINESS_ADDRESS', '8JWH+G2C, RNIE2, Parakou, Bénin')
+BUSINESS_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=8JWH%2BG2C%2C%20RNIE2%2C%20Parakou%2C%20Benin'
 signer = URLSafeSerializer(SECRET_KEY, salt='alexgsm-admin')
 app = FastAPI(title='ALEX GSM — Boutique en ligne')
 app.mount('/static', StaticFiles(directory=str(BASE/'static')), name='static')
@@ -113,26 +117,44 @@ def home(request: Request, s: Session=Depends(db)):
     products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
     latest_products=s.query(Product).filter_by(active=True).order_by(Product.id.desc()).limit(10).all()
     cats=s.query(Product.category).filter_by(active=True).distinct().all()
-    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'latest_products':latest_products,'categories':[c[0] for c in cats], 'whatsapp':os.getenv('WHATSAPP_NUMBER','')})
+    return templates.TemplateResponse(request=request, name='index.html', context={'products':products,'latest_products':latest_products,'categories':[c[0] for c in cats], 'whatsapp':WHATSAPP_NUMBER})
 
 @app.get('/boutique', response_class=HTMLResponse)
 def boutique(request: Request, s: Session=Depends(db)):
     products=s.query(Product).filter_by(active=True).order_by(Product.featured.desc(), Product.id.desc()).all()
     cats=s.query(Product.category).filter_by(active=True).distinct().all()
-    return templates.TemplateResponse(request=request, name='boutique.html', context={'products':products,'categories':[c[0] for c in cats]})
+    return templates.TemplateResponse(request=request, name='boutique.html', context={'products':products,'categories':[c[0] for c in cats],'whatsapp':WHATSAPP_NUMBER})
 
 @app.get('/produit/{pid}', response_class=HTMLResponse)
 def product_page(pid:int, request:Request, s:Session=Depends(db)):
     product=s.query(Product).filter_by(id=pid,active=True).first()
     if not product: raise HTTPException(404,'Produit introuvable')
-    return templates.TemplateResponse(request=request, name='product.html', context={'product':product})
+    return templates.TemplateResponse(request=request, name='product.html', context={'product':product,'whatsapp':WHATSAPP_NUMBER})
 
 def render_info(request:Request, title:str, intro:str, content:str):
-    return templates.TemplateResponse(request=request, name='page.html', context={'title':title,'intro':intro,'content':content,'description':intro})
+    context={'title':title,'intro':intro,'content':content,'description':intro,'whatsapp':WHATSAPP_NUMBER,'business_phone':BUSINESS_PHONE,'business_address':BUSINESS_ADDRESS,'maps_url':BUSINESS_MAPS_URL}
+    return templates.TemplateResponse(request=request, name='page.html', context=context)
 
 @app.get('/a-propos', response_class=HTMLResponse)
 def about(request:Request):
-    return render_info(request,'La technologie, simplement','Découvrez l’univers ALEX GSM et une expérience pensée pour trouver facilement téléphones et accessoires.', '<div class="info-grid"><article class="info-card"><b>Un catalogue clair</b><p>Des familles de produits organisées pour faciliter la recherche.</p></article><article class="info-card"><b>Un accompagnement</b><p>Une possibilité de contacter la boutique pour vérifier une référence.</p></article><article class="info-card"><b>Une commande simple</b><p>Choisissez vos articles, votre mode de réception et votre moyen de paiement.</p></article></div><h2>Une boutique à découvrir</h2><p>Cette vitrine est une démonstration indépendante. La présentation, les coordonnées, les produits et les services seront validés avec le commerçant avant une éventuelle ouverture officielle.</p><a class="btn" href="/boutique">Découvrir les produits →</a>')
+    content = f"""
+    <div class="about-intro">
+      <span class="eyebrow">TÉLÉPHONIE · ACCESSOIRES · PARAKOU</span>
+      <h2>ALEX GSM, votre adresse mobile sur la RNIE2</h2>
+      <p>ALEX GSM est une boutique de téléphonie mobile située à Parakou, au Bénin. La boutique est référencée dans le secteur RNIE2 et accompagne les personnes qui recherchent des téléphones, des accessoires GSM et des solutions liées à leurs équipements mobiles.</p>
+      <p>Les informations publiques et les avis disponibles mentionnent également des accessoires pour téléphones, des équipements informatiques et l'expertise de techniciens GSM. Le catalogue en ligne évolue : contactez directement l'équipe pour confirmer le modèle, le prix et la disponibilité avant de vous déplacer.</p>
+    </div>
+    <div class="info-grid">
+      <article class="info-card"><b>Téléphones & GSM</b><p>Un point de vente dédié à l'univers de la téléphonie mobile et aux besoins GSM du quotidien.</p></article>
+      <article class="info-card"><b>Accessoires & équipements</b><p>Accessoires pour téléphones et quelques équipements informatiques sont mentionnés dans les informations publiques disponibles.</p></article>
+      <article class="info-card"><b>Conseil & assistance</b><p>Les avis publics soulignent la présence de techniciens GSM. Écrivez à la boutique pour vérifier si votre besoin peut être pris en charge.</p></article>
+    </div>
+    <div class="about-rating"><strong>★ 4,6/5</strong><span>Note affichée sur la fiche locale · 5 avis recensés au moment de la consultation. Les évaluations peuvent évoluer.</span></div>
+    <div class="about-location"><div><span class="eyebrow">NOUS TROUVER</span><h2>À Parakou, le long de la RNIE2</h2><p>{BUSINESS_ADDRESS}</p><p><a class="text-link" href="{BUSINESS_MAPS_URL}" target="_blank" rel="noopener">Ouvrir l'itinéraire sur Google Maps ↗</a></p></div><a class="btn" href="https://wa.me/{WHATSAPP_NUMBER}?text=Bonjour%20ALEX%20GSM%2C%20je%20souhaite%20avoir%20des%20informations." target="_blank" rel="noopener">Discuter sur WhatsApp ↗</a></div>
+    <p class="about-note">Les produits, tarifs, stocks, horaires et conditions de garantie doivent être confirmés directement auprès de la boutique avant tout achat.</p>
+    <a class="btn" href="/boutique">Découvrir la boutique →</a>
+    """
+    return render_info(request,'À propos de ALEX GSM','Votre boutique de téléphonie mobile et d’accessoires à Parakou, Bénin.',content)
 @app.get('/livraison', response_class=HTMLResponse)
 def delivery_page(request:Request):
     return render_info(request,'Livraison ou retrait en boutique','Choisissez le mode de réception qui vous convient lors de votre commande.', '<div class="info-grid"><article class="info-card"><b>Livraison à domicile</b><p>Les frais et zones sont à confirmer par la boutique. Aucun frais non configuré ne sera ajouté à la commande.</p></article><article class="info-card"><b>Retrait en boutique</b><p>Choisissez le retrait lors de la commande. Les modalités et horaires seront confirmés par le commerçant.</p></article><article class="info-card"><b>Suivi de commande</b><p>Utilisez votre référence de commande et le numéro de téléphone communiqué lors de l’achat.</p></article></div>')
@@ -141,8 +163,15 @@ def faq_page(request:Request):
     return render_info(request,'Questions fréquentes','Les informations utiles pour parcourir la boutique et préparer une commande.', '<div class="faq-item"><details><summary>Dois-je créer un compte pour commander ?</summary><p>Non. La commande se fait sans compte client.</p></details></div><div class="faq-item"><details><summary>Quels modes de réception ?</summary><p>Livraison à domicile ou retrait en boutique, selon les options confirmées par le commerçant.</p></details></div><div class="faq-item"><details><summary>Comment payer ?</summary><p>Paiement à la livraison/retrait ou Mobile Money. Un paiement Mobile Money reste en attente jusqu’à vérification.</p></details></div><div class="faq-item"><details><summary>Comment suivre ma commande ?</summary><p>Saisissez votre référence et le téléphone associé depuis l’accueil.</p></details></div>')
 @app.get('/contact', response_class=HTMLResponse)
 def contact_page(request:Request):
-    wa=re.sub(r'[^0-9]','',os.getenv('WHATSAPP_NUMBER',''))
-    return render_info(request,'Contactez ALEX GSM','Une question sur un produit, une disponibilité ou une commande ?', f'<p>Parakou, Bénin — adresse exacte à confirmer.</p>'+ (f'<p><a href="https://wa.me/{wa}" target="_blank" rel="noopener">Contacter la boutique sur WhatsApp</a></p>' if wa else '<p>Le numéro WhatsApp sera configuré par le propriétaire.</p>'))
+    content = f"""
+    <div class="contact-grid">
+      <article class="contact-card"><span class="contact-icon">☎</span><h2>Téléphone</h2><p>{BUSINESS_PHONE}</p><a class="btn" href="tel:+22997710590">Appeler ALEX GSM</a></article>
+      <article class="contact-card contact-whatsapp"><span class="contact-icon">◉</span><h2>WhatsApp</h2><p>Écrivez-nous pour demander un prix, vérifier un stock ou poser une question sur une commande.</p><a class="btn" href="https://wa.me/{WHATSAPP_NUMBER}?text=Bonjour%20ALEX%20GSM%2C%20je%20vous%20contacte%20depuis%20votre%20site." target="_blank" rel="noopener">Envoyer un message ↗</a></article>
+      <article class="contact-card"><span class="contact-icon">⌖</span><h2>Adresse</h2><p>{BUSINESS_ADDRESS}</p><a class="text-link" href="{BUSINESS_MAPS_URL}" target="_blank" rel="noopener">Voir l'itinéraire ↗</a></article>
+    </div>
+    <div class="contact-help"><h2>Que souhaitez-vous savoir ?</h2><p>Pour gagner du temps, précisez le nom du téléphone ou de l'accessoire recherché, votre budget éventuel et votre quartier si vous demandez des informations sur la livraison.</p><a class="btn" href="https://wa.me/{WHATSAPP_NUMBER}?text=Bonjour%20ALEX%20GSM%2C%20je%20souhaite%20un%20renseignement%20sur%20un%20produit." target="_blank" rel="noopener">Contacter la boutique sur WhatsApp ↗</a></div>
+    """
+    return render_info(request,'Contactez ALEX GSM','Appelez-nous ou écrivez-nous directement sur WhatsApp pour vos questions et commandes.',content)
 @app.get('/conditions', response_class=HTMLResponse)
 def terms_page(request:Request):
     return render_info(request,'Conditions de vente','Informations contractuelles à compléter et faire valider par le commerçant.', '<p>Cette démonstration ne constitue pas des conditions de vente définitives. Identité légale, prix, paiement, livraison, retours et garanties doivent être validés avant ouverture.</p>')

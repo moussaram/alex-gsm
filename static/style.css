@@ -65,3 +65,29 @@
 @keyframes latest-enter{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:650px){.latest-section{padding:65px 5% 70px}.latest-heading{align-items:start}.latest-heading h2{font-size:30px}.latest-heading p{font-size:12px;line-height:1.6;max-width:270px}.gallery-control{width:37px;height:37px}.latest-card{width:210px}.latest-image{height:165px}.latest-track{gap:12px}}
 @media(prefers-reduced-motion:reduce){.latest-card{animation:none}.latest-card,.latest-image img,.gallery-control{transition:none}.latest-viewport{scroll-behavior:auto}}
+
+
+/* ALEX GSM contact and about pages */
+.about-intro{max-width:850px;margin:0 auto 30px}
+.about-intro h2,.about-location h2,.contact-help h2{font:800 clamp(25px,3.4vw,36px) Manrope,sans-serif;letter-spacing:-.045em;color:var(--navy);margin:12px 0}
+.about-intro p,.about-note,.contact-help p{color:var(--muted);font-size:15px;line-height:1.9}
+.about-rating{display:flex;align-items:center;gap:16px;padding:18px 21px;margin:28px 0;border:1px solid #e5edf7;border-radius:14px;background:linear-gradient(110deg,#f5f9ff,#fff)}
+.about-rating strong{font:800 23px Manrope;color:#145db5;white-space:nowrap}
+.about-rating span{font-size:12px;line-height:1.6;color:var(--muted)}
+.about-location{display:flex;align-items:center;justify-content:space-between;gap:22px;padding:27px;margin:28px 0;border-radius:17px;background:#f2f7ff;border:1px solid #e3edfb}
+.about-location p{color:var(--muted);font-size:14px}
+.about-note{font-size:12px;border-left:3px solid #1769d2;padding-left:14px;margin:24px 0}
+.contact-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px;margin:0 0 28px}
+.contact-card{padding:24px 20px;border:1px solid #e4ebf4;border-radius:16px;background:#fff;box-shadow:0 10px 28px #10233f08}
+.contact-card h2{font:800 20px Manrope;color:var(--navy);margin:12px 0 8px}
+.contact-card p{min-height:52px;color:var(--muted);font-size:13px;line-height:1.7}
+.contact-icon{display:grid;place-items:center;width:43px;height:43px;border-radius:12px;background:#edf5ff;color:#1769d2;font-size:23px;font-weight:800}
+.contact-whatsapp{border-color:#bdebd0;background:linear-gradient(150deg,#f3fff7,#fff)}
+.contact-whatsapp .contact-icon{background:#dcfce8;color:#138344}
+.contact-whatsapp .btn{background:#168b4b;box-shadow:0 9px 22px #168b4b24}
+.contact-help{padding:28px;border-radius:18px;background:#f4f8fe;border:1px solid #e5edf8}
+.contact-help p{max-width:760px}
+.whatsapp-float{position:fixed;z-index:50;right:20px;bottom:20px;display:flex;align-items:center;gap:9px;padding:13px 18px;border-radius:50px;background:#168b4b;color:#fff;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 9px 28px #082f1d42;transition:transform .2s,box-shadow .2s}
+.whatsapp-float:hover{transform:translateY(-3px);box-shadow:0 14px 32px #082f1d50}
+.whatsapp-symbol{font-size:18px;line-height:1}
+@media(max-width:700px){.contact-grid{grid-template-columns:1fr}.contact-card p{min-height:0}.about-location{align-items:flex-start;flex-direction:column;padding:21px}.about-rating{align-items:flex-start;flex-direction:column;gap:6px}.whatsapp-float{right:13px;bottom:14px;padding:12px 15px;font-size:12px}}
