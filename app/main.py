@@ -149,10 +149,21 @@ def about(request:Request):
       <article class="info-card"><b>Accessoires & équipements</b><p>Accessoires pour téléphones et quelques équipements informatiques sont mentionnés dans les informations publiques disponibles.</p></article>
       <article class="info-card"><b>Conseil & assistance</b><p>Les avis publics soulignent la présence de techniciens GSM. Écrivez à la boutique pour vérifier si votre besoin peut être pris en charge.</p></article>
     </div>
-    <div class="about-rating"><strong>★ 4,6/5</strong><span>Note affichée sur la fiche locale · 5 avis recensés au moment de la consultation. Les évaluations peuvent évoluer.</span></div>
-    <div class="about-location"><div><span class="eyebrow">NOUS TROUVER</span><h2>À Parakou, le long de la RNIE2</h2><p>{BUSINESS_ADDRESS}</p><p><a class="text-link" href="{BUSINESS_MAPS_URL}" target="_blank" rel="noopener">Ouvrir l'itinéraire sur Google Maps ↗</a></p></div><a class="btn" href="https://wa.me/{WHATSAPP_NUMBER}?text=Bonjour%20ALEX%20GSM%2C%20je%20souhaite%20avoir%20des%20informations." target="_blank" rel="noopener">Discuter sur WhatsApp ↗</a></div>
+    <section class="google-reviews" data-google-reviews aria-live="polite">
+      <div class="google-reviews-heading"><div><span class="eyebrow">ILS NOUS FONT CONFIANCE</span><h2>Les avis de nos clients</h2><p>Les retours positifs publiés sur notre fiche Google.</p></div><span class="google-rating" data-google-rating>—/5</span></div>
+      <div class="google-reviews-meta"><span data-google-count>Chargement des avis Google…</span><a data-google-all href="{BUSINESS_MAPS_URL}" target="_blank" rel="noopener">Lire les avis sur Google ↗</a></div>
+      <div class="google-review-list" data-google-review-list><p class="google-reviews-loading">Chargement des avis clients…</p></div>
+      <small class="google-reviews-footnote">Avis provenant de Google. Les avis affichés dépendent des données mises à disposition par Google.</small>
+    </section>
+    <div class="about-location">
+      <div class="about-location-copy"><span class="eyebrow">NOUS TROUVER</span><h2>À Parakou, le long de la RNIE2</h2><p>{BUSINESS_ADDRESS}</p><p class="maps-helper">Consultez notre position et lancez votre itinéraire directement dans Google Maps.</p></div>
+      <a class="maps-cta" href="{BUSINESS_MAPS_URL}" target="_blank" rel="noopener">
+        <svg class="google-maps-mark" viewBox="0 0 48 48" role="img" aria-label="Google Maps"><path fill="#34A853" d="M10 6 4 16l10 7 7-11z"/><path fill="#4285F4" d="m21 12 7-10 11 7-8 12z"/><path fill="#FBBC04" d="m14 23 10 7 7-9-10-9z"/><path fill="#EA4335" d="m31 21 8-12 7 11-14 18-8-8z"/><path fill="#4285F4" d="m4 16 10 7-8 13-5-11z"/><circle cx="24" cy="22" r="7" fill="#fff"/><circle cx="24" cy="22" r="3.5" fill="#4285F4"/></svg>
+        <span><strong>Google Maps</strong><b>Voir l’itinéraire</b><small>Ouvrir notre localisation</small></span><span class="maps-arrow">↗</span>
+      </a>
+    </div>
     <p class="about-note">Les produits, tarifs, stocks, horaires et conditions de garantie doivent être confirmés directement auprès de la boutique avant tout achat.</p>
-    <a class="btn" href="/boutique">Découvrir la boutique →</a>
+    <section class="about-catalog-cta"><div><span class="eyebrow">ALEX GSM · PARAKOU</span><h2>Un produit vous intéresse ?</h2><p>Parcourez notre catalogue et découvrez les téléphones et accessoires disponibles.</p></div><a class="catalog-cta-link" href="/boutique">Explorer le catalogue <span>→</span></a></section>
     """
     return render_info(request,'À propos de ALEX GSM','Votre boutique de téléphonie mobile et d’accessoires à Parakou, Bénin.',content)
 @app.get('/livraison', response_class=HTMLResponse)
