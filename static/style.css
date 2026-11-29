@@ -145,3 +145,25 @@
 .brand-wordmark{display:block;width:112px;height:48px;object-fit:contain;background:#fff;border:1px solid #e8edf4;border-radius:8px;padding:2px;filter:invert(1) hue-rotate(180deg)}
 .brand-mark{width:34px;height:34px;flex:0 0 auto}
 @media(max-width:520px){.brand-wordmark{width:88px;height:40px}.brand-mark{width:29px;height:29px}}
+
+
+/* Contact page: clear, high-contrast action buttons */
+.contact-card .btn,
+.contact-help .btn,
+.contact-card.contact-whatsapp .btn{
+  display:flex; flex-direction:column; align-items:flex-start; justify-content:center;
+  gap:5px; min-height:66px; padding:13px 20px; text-align:left;
+  color:#fff !important; background:#1769d2 !important;
+  border:1px solid #1258b4; text-decoration:none; font-weight:800;
+}
+.contact-card.contact-whatsapp .btn{background:#087f4f !important;border-color:#087247;color:#fff !important}
+.contact-action-title{display:block;color:#fff!important;font-size:15px;font-weight:800;line-height:1.25}
+.contact-action-btn small,.contact-card .btn small,.contact-help .btn small{
+  display:block;color:#fff!important;opacity:1;font-size:11px;font-weight:600;line-height:1.35
+}
+.contact-card .btn:hover,.contact-help .btn:hover{filter:brightness(.94)}
+.contact-help .btn{width:fit-content;max-width:100%;margin-top:18px}
+@media(max-width:520px){
+ .contact-card .btn,.contact-help .btn,.contact-card.contact-whatsapp .btn{width:100%;min-height:68px}
+ .contact-action-title{font-size:14px}
+}
