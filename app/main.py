@@ -161,6 +161,18 @@ def add_product(request:Request, csrf_token:str=Form(...), name:str=Form(...), c
     s.add(Product(name=name,category=category,subcategory=subcategory.strip()[:100],brand=brand.strip()[:80],description=description.strip(),price=price,sale_price=sale_price,stock=stock,image_url=image_url.strip(),featured=featured=='yes')); s.commit()
     return RedirectResponse('/admin',status_code=303)
 
+@app.post('/admin/products/{pid}/edit')
+def edit_product(pid:int, request:Request, csrf_token:str=Form(...), name:str=Form(...), category:str=Form(...), subcategory:str=Form(''), brand:str=Form(''), description:str=Form(''), price:int=Form(...), sale_price:int=Form(0), stock:int=Form(0), image_url:str=Form(''), featured:str=Form(''), active:str=Form('yes'), s:Session=Depends(db)):
+    require_admin(request); require_csrf(request,csrf_token)
+    p=s.get(Product,pid)
+    if not p: raise HTTPException(404,'Produit introuvable.')
+    name=name.strip(); category=category.strip()
+    if not name or not category or len(name)>140 or len(category)>80 or price<=0 or stock<0 or sale_price<0 or (sale_price and sale_price>=price): raise HTTPException(400,'Vérifiez les informations, prix et stock.')
+    if image_url and not (image_url.startswith('https://') or image_url.startswith('/static/')): raise HTTPException(400,'Image : utilisez une URL HTTPS ou un chemin /static/.')
+    p.name=name; p.category=category; p.subcategory=subcategory.strip()[:100]; p.brand=brand.strip()[:80]; p.description=description.strip(); p.price=price; p.sale_price=sale_price; p.stock=stock; p.image_url=image_url.strip(); p.featured=featured=='yes'; p.active=active=='yes'
+    s.commit()
+    return RedirectResponse('/admin',status_code=303)
+
 @app.post('/admin/products/{pid}/delete')
 def delete_product(pid:int, request:Request, csrf_token:str=Form(...), s:Session=Depends(db)):
     require_admin(request); require_csrf(request,csrf_token); p=s.get(Product,pid)
@@ -174,6 +186,7 @@ def order_status(oid:int, request:Request, csrf_token:str=Form(...), status:str=
     payments=['À vérifier','En attente','Payé','Échoué','Remboursé','Paiement à la livraison']
     if not o: raise HTTPException(404,'Commande introuvable.')
     if status not in allowed or payment_status not in payments: raise HTTPException(400,'Statut invalide.')
+    if o.status=='Annulée' and status!='Annulée': raise HTTPException(400,'Une commande annulée ne peut pas être réactivée.')
     if status=='Annulée' and o.status!='Annulée':
         for line in json.loads(o.items):
             p=s.get(Product,line['product_id'])
