@@ -21,7 +21,8 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'dev-only-change-me')
 BUSINESS_PHONE = os.getenv('BUSINESS_PHONE', '+229 97 71 05 90')
 WHATSAPP_NUMBER = re.sub(r'[^0-9]', '', os.getenv('WHATSAPP_NUMBER') or BUSINESS_PHONE)
 BUSINESS_ADDRESS = os.getenv('BUSINESS_ADDRESS', '8JWH+G2C, RNIE2, Parakou, Bénin')
-GOOGLE_PLACE_ID = 'ChIJoaOB--obMhAR8ahMmVyWJko'\nBUSINESS_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Alex%20GSM&query_place_id=ChIJoaOB--obMhAR8ahMmVyWJko'
+GOOGLE_PLACE_ID = 'ChIJoaOB--obMhAR8ahMmVyWJko'
+BUSINESS_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Alex%20GSM&query_place_id=ChIJoaOB--obMhAR8ahMmVyWJko'
 signer = URLSafeSerializer(SECRET_KEY, salt='alexgsm-admin')
 app = FastAPI(title='ALEX GSM — Boutique en ligne')
 app.mount('/static', StaticFiles(directory=str(BASE/'static')), name='static')
