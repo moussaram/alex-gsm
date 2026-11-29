@@ -21,7 +21,7 @@ SECRET_KEY = os.getenv('SECRET_KEY', 'dev-only-change-me')
 BUSINESS_PHONE = os.getenv('BUSINESS_PHONE', '+229 97 71 05 90')
 WHATSAPP_NUMBER = re.sub(r'[^0-9]', '', os.getenv('WHATSAPP_NUMBER') or BUSINESS_PHONE)
 BUSINESS_ADDRESS = os.getenv('BUSINESS_ADDRESS', '8JWH+G2C, RNIE2, Parakou, Bénin')
-BUSINESS_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=8JWH%2BG2C%2C%20RNIE2%2C%20Parakou%2C%20Benin'
+GOOGLE_PLACE_ID = 'ChIJoaOB--obMhAR8ahMmVyWJko'\nBUSINESS_MAPS_URL = 'https://www.google.com/maps/search/?api=1&query=Alex%20GSM&query_place_id=ChIJoaOB--obMhAR8ahMmVyWJko'
 signer = URLSafeSerializer(SECRET_KEY, salt='alexgsm-admin')
 app = FastAPI(title='ALEX GSM — Boutique en ligne')
 app.mount('/static', StaticFiles(directory=str(BASE/'static')), name='static')
@@ -320,7 +320,7 @@ _google_reviews_cache = {"expires": 0, "data": None}
 def google_reviews():
     """Return positive public reviews from Google Places API, cached for 30 minutes."""
     api_key = os.getenv('GOOGLE_PLACES_API_KEY', '').strip()
-    place_id = os.getenv('GOOGLE_PLACE_ID', '').strip()
+    place_id = os.getenv('GOOGLE_PLACE_ID', GOOGLE_PLACE_ID).strip()
     if not api_key or not place_id:
         return {"configured": False, "rating": None, "total_reviews": 0, "reviews": [], "message": "Les avis Google seront affichés après la configuration de la fiche Google."}
     now = time.time()
