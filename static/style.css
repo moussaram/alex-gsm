@@ -91,3 +91,50 @@
 .whatsapp-float:hover{transform:translateY(-3px);box-shadow:0 14px 32px #082f1d50}
 .whatsapp-symbol{font-size:18px;line-height:1}
 @media(max-width:700px){.contact-grid{grid-template-columns:1fr}.contact-card p{min-height:0}.about-location{align-items:flex-start;flex-direction:column;padding:21px}.about-rating{align-items:flex-start;flex-direction:column;gap:6px}.whatsapp-float{right:13px;bottom:14px;padding:12px 15px;font-size:12px}}
+
+/* ALEX GSM — Google Maps, Google reviews and clear catalogue CTA */
+.google-reviews{margin:28px 0;padding:23px;border:1px solid #e2eaf4;border-radius:18px;background:linear-gradient(145deg,#f7faff,#fff)}
+.google-reviews-heading{display:flex;justify-content:space-between;align-items:center;gap:16px}
+.google-reviews-heading h2{font:800 clamp(23px,3vw,30px) Manrope,sans-serif;color:var(--navy);letter-spacing:-.04em;margin:8px 0}
+.google-reviews-heading p{margin:0;color:var(--muted);font-size:13px;line-height:1.6}
+.google-rating{flex:0 0 auto;color:#1769d2;font:800 23px Manrope;white-space:nowrap}
+.google-reviews-meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 0;border-bottom:1px solid #e8eef6;color:#748197;font-size:11px}
+.google-reviews-meta a{color:#1769d2;font-weight:800;text-decoration:none}
+.google-review-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;padding-top:15px}
+.google-review-card{min-width:0;padding:16px;border:1px solid #e7edf5;border-radius:13px;background:#fff}
+.google-review-top,.google-review-author{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.google-review-stars{color:#e5a000;letter-spacing:2px;font-size:14px}
+.google-review-date,.google-review-source{font-size:10px;color:#8b96a6}
+.google-review-text{margin:13px 0;color:#43536a;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.google-review-author{font-size:11px;font-weight:800;color:#243954}
+.google-review-author a{color:#1769d2;text-decoration:none}
+.google-reviews-empty,.google-reviews-loading{grid-column:1/-1;margin:0;padding:17px;border-radius:11px;background:#fff;color:#77869a;font-size:12px;line-height:1.7}
+.google-reviews-footnote{display:block;margin-top:14px;color:#8995a5;font-size:10px;line-height:1.6}
+.about-location{align-items:center}
+.about-location-copy{flex:1;min-width:0}
+.about-location-copy h2{margin:12px 0}
+.maps-helper{max-width:470px;line-height:1.7}
+.maps-cta{display:flex;align-items:center;gap:12px;min-width:235px;padding:15px 17px;border:1px solid #dce6f3;border-radius:14px;background:#fff;color:#1b2c45;text-decoration:none;box-shadow:0 8px 22px #10233f0b;transition:transform .2s,box-shadow .2s,border-color .2s}
+.maps-cta:hover{transform:translateY(-3px);border-color:#a9c9f2;box-shadow:0 13px 28px #10233f14}
+.google-maps-mark{width:42px;height:42px;flex:0 0 42px}
+.maps-cta>span:nth-child(2){display:grid;gap:3px}
+.maps-cta strong{font-size:11px;color:#64748b}
+.maps-cta b{font-size:14px;color:#1769d2}
+.maps-cta small{font-size:10px;color:#8793a3}
+.maps-arrow{margin-left:auto;color:#1769d2;font-size:20px;font-weight:800}
+.about-catalog-cta{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:26px 0 10px;padding:24px;border:1px solid #e2eaf4;border-radius:17px;background:linear-gradient(120deg,#f3f8ff,#fff)}
+.about-catalog-cta h2{margin:8px 0;color:var(--navy);font:800 clamp(22px,3vw,30px) Manrope;letter-spacing:-.04em}
+.about-catalog-cta p{max-width:560px;margin:0;color:var(--muted);font-size:13px;line-height:1.7}
+.catalog-cta-link{display:inline-flex;align-items:center;gap:18px;flex:0 0 auto;padding:14px 18px;border-radius:10px;background:#1769d2;color:#fff;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 9px 22px #1769d226}
+.catalog-cta-link span{font-size:19px}
+.catalog-cta-link:hover{background:#1058b6}
+@media(max-width:700px){
+ .google-reviews{padding:18px}
+ .google-reviews-heading{align-items:flex-start}
+ .google-rating{font-size:20px}
+ .google-review-list{grid-template-columns:1fr}
+ .about-location{align-items:stretch;flex-direction:column}
+ .maps-cta{width:100%;box-sizing:border-box}
+ .about-catalog-cta{align-items:stretch;flex-direction:column;padding:20px}
+ .catalog-cta-link{justify-content:space-between}
+}
