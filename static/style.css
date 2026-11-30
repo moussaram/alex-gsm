@@ -167,3 +167,7 @@
  .contact-card .btn,.contact-help .btn,.contact-card.contact-whatsapp .btn{width:100%;min-height:68px}
  .contact-action-title{font-size:14px}
 }
+
+
+/* Delivery charges transparency */
+.delivery-fee-notice{margin:12px 0;padding:13px 15px;border:1px solid #93c5fd;border-left:4px solid #2563eb;border-radius:12px;background:#eff6ff;color:#1e3a8a;font-size:.92rem;line-height:1.5;font-weight:600}.delivery-fee-notice[data-configured="true"]{background:#f0fdf4;border-color:#86efac;border-left-color:#16a34a;color:#166534}#delivery-fee-consent{align-items:flex-start;line-height:1.45}#delivery-fee-consent input{margin-top:4px;flex:0 0 auto}
