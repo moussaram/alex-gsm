@@ -51,7 +51,7 @@
 <div class="notification-detail"><small>Client</small><b>{{o.customer_name}}</b></div>
 <div class="notification-detail"><small>Téléphone</small><b><a href="tel:{{o.phone}}">{{o.phone}}</a>{% if o.second_phone %} · {{o.second_phone}}{% endif %}</b></div>
 <div class="notification-detail"><small>Adresse / réception</small><b>{{'Retrait en boutique' if o.delivery_method=='pickup' else o.city ~ ' · ' ~ o.district ~ ' · ' ~ o.street}}</b></div>
-<div class="notification-detail"><small>Livraison</small><b>{{'Livraison à domicile' if o.delivery_method=='delivery' else 'Retrait en boutique'}} · {{'{:,.0f}'.format(o.delivery_fee).replace(',', ' ')}} FCFA</b></div>
+<div class="notification-detail"><small>Livraison</small><b>{% if o.delivery_method=='delivery' %}À domicile · frais payés par le client : {{'{:,.0f}'.format(o.delivery_fee).replace(',', ' ')}} FCFA{% else %}Retrait en boutique · sans frais{% endif %}</b></div>
 <div class="notification-detail"><small>Paiement</small><b>{{'Mobile Money' if o.payment_method=='mobile' else 'Paiement à la livraison / retrait'}} · {{o.payment_status}}</b></div>
 <div class="notification-detail"><small>Référence de suivi</small><b>{{o.tracking_code}}</b></div>
 </div>
