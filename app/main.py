@@ -142,6 +142,33 @@ def save_product_image(image_file: UploadFile | None) -> str | None:
     except Exception:
         raise HTTPException(502, 'Impossible d’enregistrer cette image sur Cloudinary. Réessayez dans un instant.')
 
+def delivery_fee_for(city: str, district: str):
+    try:
+        fee_map=json.loads(os.getenv('DELIVERY_FEES_JSON','{}'))
+    except json.JSONDecodeError:
+        raise HTTPException(503,'Configuration des frais de livraison invalide.')
+    keys=[f"{city}|{district}".lower(),f"*|{district}".lower(),f"{city}|*".lower()]
+    configured_fee=next((fee_map[k] for k in keys if k in fee_map),None)
+    if configured_fee is None:
+        return None
+    try:
+        fee=int(configured_fee)
+    except (TypeError,ValueError):
+        raise HTTPException(503,'Configuration des frais de livraison invalide.')
+    if fee<0 or fee>50000:
+        raise HTTPException(503,'Configuration des frais de livraison invalide.')
+    return fee
+
+@app.get('/api/delivery/quote')
+def delivery_quote(city: str, district: str):
+    city=city.strip()[:80]; district=district.strip()[:120]
+    if not city or not district:
+        raise HTTPException(400,'Indiquez la ville et le quartier pour estimer les frais.')
+    fee=delivery_fee_for(city,district)
+    if fee is None:
+        return {'configured':False,'message':'Les frais dépendent de la distance et de votre quartier. Contactez ALEX GSM pour obtenir le montant avant de commander.'}
+    return {'configured':True,'delivery_fee':fee,'message':'Les frais de livraison sont à la charge du client.'}
+
 def current_price(p): return p.sale_price if p.sale_price and p.sale_price > 0 else p.price
 def admin_context(request, **extra):
     data=admin_payload(request) or {}
@@ -203,10 +230,10 @@ def about(request:Request):
     return render_info(request,'À propos de ALEX GSM','Votre boutique de téléphonie mobile et d’accessoires à Parakou, Bénin.',content)
 @app.get('/livraison', response_class=HTMLResponse)
 def delivery_page(request:Request):
-    return render_info(request,'Livraison ou retrait en boutique','Choisissez le mode de réception qui vous convient lors de votre commande.', '<div class="info-grid"><article class="info-card"><b>Livraison à domicile</b><p>Les frais et zones sont à confirmer par la boutique. Aucun frais non configuré ne sera ajouté à la commande.</p></article><article class="info-card"><b>Retrait en boutique</b><p>Choisissez le retrait lors de la commande. Les modalités et horaires seront confirmés par le commerçant.</p></article><article class="info-card"><b>Suivi de commande</b><p>Utilisez votre référence de commande et le numéro de téléphone communiqué lors de l’achat.</p></article></div>')
+    return render_info(request,'Livraison ou retrait en boutique','La livraison est assurée par ALEX GSM ; les frais de déplacement sont payés par le client.', '<div class="info-grid"><article class="info-card"><b>Livraison à domicile — frais à la charge du client</b><p>Le client paie les frais de livraison. Leur montant dépend de la distance et du quartier de destination. Lorsqu’un tarif est disponible pour votre zone, il est affiché avant la validation de la commande. Si le tarif n’est pas encore configuré, contactez la boutique pour le faire confirmer avant de commander. ALEX GSM assure l’acheminement de votre commande.</p></article><article class="info-card"><b>Retrait en boutique — sans frais de livraison</b><p>Vous pouvez choisir de récupérer votre commande directement à la boutique ; aucun frais de livraison ne s’applique au retrait.</p></article><article class="info-card"><b>Suivi de commande</b><p>Utilisez votre référence de commande et le numéro de téléphone communiqué lors de l’achat.</p></article></div>')
 @app.get('/faq', response_class=HTMLResponse)
 def faq_page(request:Request):
-    return render_info(request,'Questions fréquentes','Les informations utiles pour parcourir la boutique et préparer une commande.', '<div class="faq-item"><details><summary>Dois-je créer un compte pour commander ?</summary><p>Non. La commande se fait sans compte client.</p></details></div><div class="faq-item"><details><summary>Quels modes de réception ?</summary><p>Livraison à domicile ou retrait en boutique, selon les options confirmées par le commerçant.</p></details></div><div class="faq-item"><details><summary>Comment payer ?</summary><p>Paiement à la livraison/retrait ou Mobile Money. Un paiement Mobile Money reste en attente jusqu’à vérification.</p></details></div><div class="faq-item"><details><summary>Comment suivre ma commande ?</summary><p>Saisissez votre référence et le téléphone associé depuis l’accueil.</p></details></div>')
+    return render_info(request,'Questions fréquentes','Les informations utiles pour parcourir la boutique et préparer une commande.', '<div class="faq-item"><details><summary>Dois-je créer un compte pour commander ?</summary><p>Non. La commande se fait sans compte client.</p></details></div><div class="faq-item"><details><summary>Quels modes de réception ?</summary><p>La livraison est assurée par ALEX GSM, mais ses frais sont à la charge du client et varient selon la distance et le quartier. Le tarif applicable est affiché avant la validation lorsqu'il est configuré. Le retrait en boutique n'entraîne pas de frais de livraison.</p></details></div><div class="faq-item"><details><summary>Comment payer ?</summary><p>Paiement à la livraison/retrait ou Mobile Money. Un paiement Mobile Money reste en attente jusqu’à vérification.</p></details></div><div class="faq-item"><details><summary>Comment suivre ma commande ?</summary><p>Saisissez votre référence et le téléphone associé depuis l’accueil.</p></details></div>')
 @app.get('/contact', response_class=HTMLResponse)
 def contact_page(request:Request):
     content = f"""
@@ -354,17 +381,12 @@ def create_order(payload:dict, s:Session=Depends(db)):
         if not p or not p.active or p.stock<qty: raise HTTPException(400,'Un produit est indisponible ou le stock est insuffisant.')
         unit=current_price(p); total+=unit*qty
         lines.append({'product_id':p.id,'name':p.name,'quantity':qty,'unit_price':unit,'line_total':unit*qty})
-    # Les frais viennent exclusivement de la configuration serveur, jamais du navigateur.
-    fee=0
-    if delivery=='delivery':
-        try: fee_map=json.loads(os.getenv('DELIVERY_FEES_JSON','{}'))
-        except json.JSONDecodeError: raise HTTPException(503,'Configuration des frais de livraison invalide.')
-        keys=[f"{city}|{district}".lower(),f"*|{district}".lower(),f"{city}|*".lower()]
-        configured_fee=next((fee_map[k] for k in keys if k in fee_map),None)
-        if configured_fee is None: raise HTTPException(400,'Les frais de livraison pour cette zone ne sont pas encore configurés. Contactez la boutique ou choisissez le retrait.')
-        try: fee=int(configured_fee)
-        except (TypeError,ValueError): raise HTTPException(503,'Configuration des frais de livraison invalide.')
-        if fee<0 or fee>50000: raise HTTPException(503,'Configuration des frais de livraison invalide.')
+    # Le tarif est calculé côté serveur selon la zone configurée, jamais depuis le navigateur.
+    fee=delivery_fee_for(city,district) if delivery=='delivery' else 0
+    if delivery=='delivery' and fee is None:
+        raise HTTPException(400,'Les frais de livraison de votre quartier doivent être confirmés par ALEX GSM avant la commande. Contactez la boutique ou choisissez le retrait.')
+    if delivery=='delivery' and payload.get('accept_delivery_fee') is not True:
+        raise HTTPException(400,'Veuillez confirmer que les frais de livraison sont à la charge du client.')
     try:
         for pid,qty in quantities.items():
             result=s.execute(update(Product).where(Product.id==pid,Product.active.is_(True),Product.stock>=qty).values(stock=Product.stock-qty))
@@ -382,7 +404,7 @@ def create_order(payload:dict, s:Session=Depends(db)):
         s.commit(); s.refresh(order)
     except Exception:
         s.rollback(); raise
-    return {'order_id':order.id,'tracking_code':code,'total':order.total,'status':order.status,'payment_status':order.payment_status,'message':'Commande enregistrée. La boutique doit confirmer la disponibilité, la livraison et le paiement.'}
+    return {'order_id':order.id,'tracking_code':code,'subtotal':total,'delivery_fee':fee,'total':order.total,'status':order.status,'payment_status':order.payment_status,'message':'Commande enregistrée. Les frais de livraison sont à la charge du client ; la boutique assure la livraison. La boutique doit confirmer la disponibilité, le montant et le paiement.'}
 
 @app.get('/api/orders/track')
 def track_order(code:str, phone:str, s:Session=Depends(db)):
