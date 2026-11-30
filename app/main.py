@@ -68,6 +68,15 @@ class Order(Base):
     created_at: Mapped[str] = mapped_column(String(40), default='')
     notes: Mapped[str] = mapped_column(Text, default='')
 
+class AdminNotification(Base):
+    __tablename__ = 'admin_notifications'
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(Integer, index=True)
+    title: Mapped[str] = mapped_column(String(180))
+    message: Mapped[str] = mapped_column(Text, default='')
+    is_read: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
+    created_at: Mapped[str] = mapped_column(String(40), default='')
+
 Base.metadata.create_all(engine)
 
 def db():
@@ -219,7 +228,41 @@ def privacy_page(request:Request):
 @app.get('/admin', response_class=HTMLResponse)
 def admin(request: Request, s: Session=Depends(db)):
     if not admin_ok(request): return templates.TemplateResponse(request=request, name='login.html', context={'error':None})
-    return templates.TemplateResponse(request=request, name='admin.html', context=admin_context(request,products=s.query(Product).order_by(Product.id.desc()).all(),orders=s.query(Order).order_by(Order.id.desc()).limit(150).all()))
+    return templates.TemplateResponse(request=request, name='admin.html', context=admin_context(request,products=s.query(Product).order_by(Product.id.desc()).all(),orders=s.query(Order).order_by(Order.id.desc()).limit(150).all(),unread_notifications=s.query(AdminNotification).filter_by(is_read=False).count()))
+
+@app.get('/admin/notifications', response_class=HTMLResponse)
+def admin_notifications(request: Request, s: Session=Depends(db)):
+    if not admin_ok(request):
+        return RedirectResponse('/admin', status_code=303)
+    rows=s.query(AdminNotification).order_by(AdminNotification.id.desc()).limit(100).all()
+    entries=[]
+    for notification in rows:
+        order=s.get(Order, notification.order_id)
+        if order:
+            entries.append({'notification':notification,'order':order,'items':json.loads(order.items or '[]')})
+    unread=s.query(AdminNotification).filter_by(is_read=False).count()
+    return templates.TemplateResponse(request=request,name='notifications.html',context=admin_context(request,entries=entries,unread_notifications=unread))
+
+@app.post('/admin/notifications/{notification_id}/read')
+def mark_notification_read(notification_id:int, request:Request, csrf_token:str=Form(...), s:Session=Depends(db)):
+    require_admin(request); require_csrf(request,csrf_token)
+    notification=s.get(AdminNotification,notification_id)
+    if notification:
+        notification.is_read=True
+        s.commit()
+    return RedirectResponse('/admin/notifications',status_code=303)
+
+@app.post('/admin/notifications/read-all')
+def mark_all_notifications_read(request:Request, csrf_token:str=Form(...), s:Session=Depends(db)):
+    require_admin(request); require_csrf(request,csrf_token)
+    s.query(AdminNotification).filter_by(is_read=False).update({'is_read':True})
+    s.commit()
+    return RedirectResponse('/admin/notifications',status_code=303)
+
+@app.get('/api/admin/notifications/unread-count')
+def admin_unread_notification_count(request:Request, s:Session=Depends(db)):
+    require_admin(request)
+    return {'unread':s.query(AdminNotification).filter_by(is_read=False).count()}
 
 @app.post('/admin/login')
 def login(request: Request, username: str=Form(...), password: str=Form(...)):
@@ -328,7 +371,15 @@ def create_order(payload:dict, s:Session=Depends(db)):
             if result.rowcount != 1: raise HTTPException(409,'Le stock vient de changer. Actualisez votre panier et réessayez.')
         code='AG-'+secrets.token_hex(5).upper()
         order=Order(tracking_code=code,customer_name=name,phone=phone,second_phone=re.sub(r'[^0-9+]','',str(payload.get('second_phone','')))[:40],city=city,district=district,street=street,delivery_method=delivery,payment_method=payment,payment_status='En attente' if payment=='mobile' else 'Paiement à la livraison',payment_reference=str(payload.get('payment_reference',''))[:100],items=json.dumps(lines,ensure_ascii=False),total=total+fee,delivery_fee=fee,status='Nouvelle',created_at=datetime.now(timezone.utc).isoformat(),notes=str(payload.get('notes',''))[:500])
-        s.add(order); s.commit(); s.refresh(order)
+        s.add(order); s.flush()
+        s.add(AdminNotification(
+            order_id=order.id,
+            title=f"Nouvelle commande {code}",
+            message=f"{name} · {len(lines)} article(s) · {total+fee:,} FCFA".replace(',', ' '),
+            is_read=False,
+            created_at=order.created_at
+        ))
+        s.commit(); s.refresh(order)
     except Exception:
         s.rollback(); raise
     return {'order_id':order.id,'tracking_code':code,'total':order.total,'status':order.status,'payment_status':order.payment_status,'message':'Commande enregistrée. La boutique doit confirmer la disponibilité, la livraison et le paiement.'}
