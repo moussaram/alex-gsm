@@ -1,6 +1,7 @@
 import os, secrets, json, re, hmac, time
 import cloudinary
 import cloudinary.uploader
+from io import BytesIO
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from pathlib import Path
@@ -118,7 +119,7 @@ def save_product_image(image_file: UploadFile | None) -> str | None:
             secure=True
         )
         result = cloudinary.uploader.upload(
-            content,
+            BytesIO(content),
             folder='alex-gsm/products',
             public_id=uuid4().hex,
             resource_type='image'
