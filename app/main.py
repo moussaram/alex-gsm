@@ -1,4 +1,6 @@
 import os, secrets, json, re, hmac, time
+import cloudinary
+import cloudinary.uploader
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 from pathlib import Path
@@ -93,20 +95,42 @@ def require_csrf(request: Request, token: str):
 def save_product_image(image_file: UploadFile | None) -> str | None:
     if not image_file or not image_file.filename:
         return None
-    allowed = {'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif'}
-    extension = allowed.get(image_file.content_type or '')
-    if not extension:
+    allowed = {'image/jpeg', 'image/png', 'image/webp', 'image/gif'}
+    if image_file.content_type not in allowed:
         raise HTTPException(400, 'Format image non accepté. Utilisez JPG, PNG, WEBP ou GIF.')
     content = image_file.file.read(5 * 1024 * 1024 + 1)
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(400, 'Image trop volumineuse : maximum 5 Mo.')
     if not content:
         raise HTTPException(400, 'Le fichier image est vide.')
-    upload_dir = BASE / 'static' / 'uploads'
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    filename = f'{uuid4().hex}{extension}'
-    (upload_dir / filename).write_bytes(content)
-    return f'/static/uploads/{filename}'
+
+    cloud_name = os.getenv('CLOUDINARY_CLOUD_NAME', '').strip()
+    api_key = os.getenv('CLOUDINARY_API_KEY', '').strip()
+    api_secret = os.getenv('CLOUDINARY_API_SECRET', '').strip()
+    if not all((cloud_name, api_key, api_secret)):
+        raise HTTPException(503, 'Stockage des images non configuré. Vérifiez les variables Cloudinary sur Render.')
+
+    try:
+        cloudinary.config(
+            cloud_name=cloud_name,
+            api_key=api_key,
+            api_secret=api_secret,
+            secure=True
+        )
+        result = cloudinary.uploader.upload(
+            content,
+            folder='alex-gsm/products',
+            public_id=uuid4().hex,
+            resource_type='image'
+        )
+        secure_url = result.get('secure_url')
+        if not secure_url or not secure_url.startswith('https://'):
+            raise RuntimeError('Cloudinary n’a pas retourné une URL HTTPS.')
+        return secure_url
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(502, 'Impossible d’enregistrer cette image sur Cloudinary. Réessayez dans un instant.')
 
 def current_price(p): return p.sale_price if p.sale_price and p.sale_price > 0 else p.price
 def admin_context(request, **extra):
